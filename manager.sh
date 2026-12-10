@@ -22,7 +22,6 @@ SERVICES_ALL=(
     "gallery"
     "ai-agent"
     "dev-agent"
-    "gtm-mcp"
     "email"
 )
 
