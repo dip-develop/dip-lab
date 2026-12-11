@@ -18,7 +18,8 @@
       "serverpod": {
         "type": "local",
         "command": [
-          "serverpod_mcp"
+          "serverpod",
+          "mcp-server"
         ],
         "disabled": false
       },
