@@ -24,6 +24,7 @@ proxy/certs/
 # OpenCode / dev-agent
 .opencode/
 .env.opencode
+dev-agent/docker-compose.override.yml
 
 # IDE
 .idea/

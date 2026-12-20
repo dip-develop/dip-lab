@@ -17,7 +17,7 @@ Open a pull request for the current work:
 3. `git push -u origin <branch>`.
 4. Pick the base branch with the `git-flow` skill, section 1: run `git ls-remote --heads origin develop`. A line of output means the repo has `develop`: `feature/*`, `bugfix/*` and `chore/*` target `develop`; `hotfix/*` and `release/*` target `main`, and then need a second PR into `develop` (flow table, section 2). No output means the repo is main-only: use `--base main` for every branch type. Never create `develop` to satisfy the table.
 5. `gh pr create --base <base from step 4>` with a title matching the main
-   change and a body that summarizes what/why and lists a test plan.
+   change and a three-line body (what, why, `Refs #<n>`), plus a test line only when tests ran.
 
 Stop after creating the PR and report its URL. Do not merge it unless the
 operator explicitly authorises that PR in this conversation ("merge PR #N") -

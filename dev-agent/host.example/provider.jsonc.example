@@ -1,0 +1,16 @@
+{
+  "provider": {
+    "llama-local": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "llama-server (home PC)",
+      "options": {
+        "baseURL": "http://host.docker.internal:8080/v1"
+      },
+      "models": {
+        "local-model": {
+          "name": "local model"
+        }
+      }
+    }
+  }
+}

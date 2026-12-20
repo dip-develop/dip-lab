@@ -1,6 +1,6 @@
 # Docker Compose Lab — Agent Guide
 
-Self-hosted home-lab: 12 Docker Compose services on a single Linux host, orchestrated by `manager.sh`. Each service is a subdirectory with its own `docker-compose.yml`, gitignored `.env`, and `.env.example` template. Pure YAML + shell — no test suite, CI, linter, or codegen. Verify `manager.sh`/compose changes with the global dry-run flag: `./manager.sh -n <command>`.
+Self-hosted home-lab: 12 Docker Compose services on one Linux host at a time (the home PC or the VPS, see `dev-agent/README.md`, Two hosts), orchestrated by `manager.sh`. Each service is a subdirectory with its own `docker-compose.yml`, gitignored `.env`, and `.env.example` template. Pure YAML + shell — no test suite, CI, linter, or codegen. Verify `manager.sh`/compose changes with the global dry-run flag: `./manager.sh -n <command>`.
 
 ## Boot Order (matters)
 

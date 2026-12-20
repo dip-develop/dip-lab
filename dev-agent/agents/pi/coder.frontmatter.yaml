@@ -98,6 +98,8 @@ permission:
     "gh pr checks*": allow
     "gh pr comment*": allow
     "gh pr status*": allow
+    "gh label*": allow
+    "gh release create*": allow
     "gh issue view*": allow
     "gh issue create*": allow
     "gh issue list*": allow

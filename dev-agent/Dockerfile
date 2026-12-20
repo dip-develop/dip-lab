@@ -191,6 +191,8 @@ RUN mkdir -p /home/develop/.agents /home/develop/.pi/agent \
 
 COPY pi-extensions.sh /usr/local/bin/pi-extensions
 RUN chmod 755 /usr/local/bin/pi-extensions
+COPY host-config.py /usr/local/bin/host-config
+RUN chmod 755 /usr/local/bin/host-config
 
 USER develop
 WORKDIR /home/develop
@@ -386,4 +388,4 @@ WORKDIR /home/develop/projects
 # The port binding (0.0.0.0 inside the container) is fine - the
 # host-side restriction happens via the ports: mapping in
 # docker-compose.yml (OPENCODE_PORT, default 4096; bind via OPENCODE_BIND_IP).
-ENTRYPOINT ["/bin/sh", "-c", "pi-extensions; tmux new-session -d -s dev && tmux new-session -d -s web \"pi-web --hostname 0.0.0.0 --port $PI_WEB_PORT --no-open\" && exec opencode serve --hostname 0.0.0.0 --port $OPENCODE_PORT"]
+ENTRYPOINT ["/bin/sh", "-c", "host-config; pi-extensions; tmux new-session -d -s dev && tmux new-session -d -s web \"pi-web --hostname 0.0.0.0 --port $PI_WEB_PORT --no-open\" && exec opencode serve --hostname 0.0.0.0 --port $OPENCODE_PORT"]

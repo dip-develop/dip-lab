@@ -24,10 +24,14 @@ One file instead of four copies of the same text.
 
 Run from anywhere:
   python3 dev-agent/render-agents.py
+
+Verify without writing (used by the tests):
+  python3 dev-agent/render-agents.py --check
 """
 import glob
 import os
 import re
+import sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 MAIN_SESSION_AGENTS = {"orchestrator"}
@@ -61,8 +65,17 @@ def read(path):
         return f.read()
 
 
+CHECK = "--check" in sys.argv
+DRIFT = []
+
+
 def write(relpath, text):
     path = os.path.join(ROOT, relpath)
+    if CHECK:
+        # Verify mode: a generated file that differs from a fresh render is stale.
+        if not os.path.exists(path) or read(path) != text:
+            DRIFT.append(relpath)
+        return
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
         f.write(text)
@@ -120,3 +133,9 @@ def main():
 
 if __name__ == "__main__":
     main()
+    if CHECK:
+        if DRIFT:
+            print("stale generated files, run: python3 dev-agent/render-agents.py")
+            print("\n".join("  " + p for p in DRIFT))
+            sys.exit(1)
+        print("generated agent files are up to date")
