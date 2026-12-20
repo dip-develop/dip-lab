@@ -117,7 +117,7 @@ services:
       - ./data/pi/APPEND_SYSTEM.md:/home/develop/.pi/agent/APPEND_SYSTEM.md
       - ./data/pi/subagent-config.json:/home/develop/.pi/agent/subagent-config.json
       - ./data/pi/policy:/home/develop/.pi/policy
-      - ./data/shared/mcp/pi.json:/home/develop/.pi/agent/mcp.json
+      - ./data/host:/home/develop/.config/dev-agent-host:ro
       - ./data/pi/agents:/home/develop/.pi/agent/agents
       # State that must survive container recreation (./manager.sh update):
       # opencode auth (auth.json from /connect) + session history.
@@ -142,8 +142,10 @@ services:
       - GIT_COMMITTER_EMAIL=${GIT_COMMITTER_EMAIL:-dev-agent@diplab.local}
       # Built-in websearch (Exa) for marketing/writer agents.
       - OPENCODE_ENABLE_EXA=1
-      # Shared MCP servers (deep-merged over opencode.jsonc; objects merge by key).
-      - OPENCODE_CONFIG=/home/develop/.agents/mcp/opencode.jsonc
+      # Per-host MCP and provider config, merged at start by host-config from data/shared/mcp
+      # and the host overlay in data/host (see host.example/). opencode.jsonc is still read as usual.
+      - OPENCODE_CONFIG=/home/develop/.local/state/dev-agent/opencode.jsonc
+      - DEV_AGENT_HOST=${DEV_AGENT_HOST:-}
       # pi: no update check, no telemetry (same posture as opencode update=disable).
       - PI_SKIP_VERSION_CHECK=1
       - PI_TELEMETRY=0

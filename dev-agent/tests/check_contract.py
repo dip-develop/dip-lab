@@ -12,9 +12,11 @@ configured with an environment placeholder rather than a literal token.
 Run from the repo root: python3 dev-agent/tests/check_contract.py
 Exit code 1 if any check fails.
 """
+import glob
 import json
 import os
 import re
+import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -170,7 +172,7 @@ check("real branching" in text("data/shared/agents/reviewer.md"),
       "reviewer: tests are requested only for real branching")
 check("Flag missing tests," not in text("data/shared/agents/reviewer.md"),
       "reviewer: blanket missing-tests demand is gone")
-check("docs/config-only batch needs neither" in text("data/shared/agents/orchestrator.md"),
+check("docs/config-only issue needs neither" in text("data/shared/agents/orchestrator.md"),
       "orchestrator: docs/config batches skip tester")
 check("narrowest test target" in text("data/shared/agents/tester.md")
       and "narrowest test target" in text("data/shared/agents/coder.md"),
@@ -264,6 +266,66 @@ check("gh pr merge" not in text("agents/opencode/orchestrator.frontmatter.yaml")
 reviewer_fm = text("agents/opencode/reviewer.frontmatter.yaml")
 for resource in ("mv *", "npm *", "python3 *", "tee *"):
     check(resource not in reviewer_fm, f"opencode reviewer: no {resource}")
+
+# Work tracking: GitHub-first (milestones, discussions, decision label), one issue per deliverable.
+shared_agents = text("data/shared/AGENTS.md")
+check("milestone" in shared_agents and "Discussions" in shared_agents and "Refs #" in shared_agents,
+      "AGENTS.md: work tracking uses milestones, discussions and Refs")
+check("Never one issue per plan step" in shared_agents, "AGENTS.md: an issue is a deliverable, not a step")
+check("Never plan one issue per step" in text("data/shared/agents/planner.md"),
+      "planner: plans deliverables, not one issue per step")
+
+# Decisions: the architect returns options, the orchestrator asks the operator.
+arch = text("data/shared/agents/architect.md")
+check("DECISION:" in arch and "Recommended:" in arch and "You do not choose" in arch,
+      "architect: returns a DECISION block with options, does not choose")
+check("Decisions belong to the operator" in text("data/shared/agents/orchestrator.md"),
+      "orchestrator: asks the operator when a choice is open")
+check("return a DECISION block" in text("data/shared/agents/coder.md"),
+      "coder: stops at a choice instead of deciding")
+
+# Agent descriptions (merged from the former check_agent_descriptions): one format, same on both tools.
+desc_pattern = re.compile(r"^[A-Z][^.]+\. .+\. Use .+\.$")
+def frontmatter_description(rel):
+    m = re.search(r"(?m)^description: (.*)$", text(rel))
+    if not m:
+        return None
+    value = m.group(1)
+    return json.loads(value) if value.startswith('"') else value
+descriptions = {}
+for tool in ("opencode", "pi"):
+    for path in sorted(glob.glob(os.path.join(DEV, "agents", tool, "*.frontmatter.yaml"))):
+        name = os.path.basename(path).split(".")[0]
+        desc = frontmatter_description(os.path.relpath(path, DEV))
+        descriptions.setdefault(name, {})[tool] = desc
+        check(desc is not None and len(desc) <= 170 and desc_pattern.match(desc),
+              f"{tool}/{name}: description is \'<Role>. <Permissions>. Use <when>.\', at most 170 characters")
+for name, by_tool in descriptions.items():
+    check(len(set(by_tool.values())) == 1, f"{name}: opencode and pi descriptions match")
+
+# Skill for GitHub repo setup exists and is named as the agents expect.
+check("name: github-repo-setup" in text("data/shared/skills/github-repo-setup/SKILL.md"),
+      "skill: github-repo-setup is present")
+
+# Host overlay: merged at container start, never committed, compose no longer bind-mounts pi.json.
+dockerfile = text("Dockerfile")
+compose = text("docker-compose.yml")
+gitignore = open(os.path.join(DEV, "..", ".gitignore"), encoding="utf-8").read()
+check("COPY host-config.py /usr/local/bin/host-config" in dockerfile, "Dockerfile: ships host-config")
+check('"host-config; pi-extensions;' in dockerfile, "Dockerfile: entrypoint runs host-config first")
+check("./data/host:/home/develop/.config/dev-agent-host:ro" in compose, "compose: host overlay mounted read-only")
+check("OPENCODE_CONFIG=/home/develop/.local/state/dev-agent/opencode.jsonc" in compose,
+      "compose: opencode reads the merged config")
+check("data/shared/mcp/pi.json:/home/develop/.pi/agent/mcp.json" not in compose,
+      "compose: pi config is written at start, not bind-mounted")
+check("*/data/*" in gitignore and "dev-agent/docker-compose.override.yml" in gitignore,
+      "gitignore: host overlay and compose override stay out of git")
+check(os.path.exists(os.path.join(DEV, "host-config.py")), "host-config.py exists")
+
+# Generated agent files in git must match a fresh render, so a VPS pull needs no rendering.
+rendered = subprocess.run([sys.executable, os.path.join(DEV, "render-agents.py"), "--check"],
+                          capture_output=True, text=True)
+check(rendered.returncode == 0, "generated agent files match their sources (render-agents --check)")
 
 passed = sum(results)
 print(f"{passed}/{len(results)} checks passed" if all(results)

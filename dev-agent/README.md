@@ -123,7 +123,9 @@ recreation. An interactive `gh auth login` works too, but its
 | `Dockerfile` | Image build (see args above) |
 | `docker-compose.yml` | Service definition, joins the `internal` network |
 | `.env.example` | Template - copy to `.env` and fill in |
-| `setup.sh` | Creates `data/config/agents/` if missing |
+| `setup.sh` | Creates `data/config/agents/` and `data/host/` if missing |
+| `host-config.py` | Runs at container start: merges the shared MCP definitions with the host overlay in `data/host/` into the config opencode and pi read |
+| `host.example/` | Templates for the per-host overlay (PC: local LLM; VPS: none) and the compose override |
 | `AGENTS.md` | Read by opencode and pi in every session: the git and work-tracking rules, and the cron rule. Role rules live in the agent prompts, procedures in skills. Inlined here because opencode V2 does not load the `instructions` config key. |
 | `data/config/opencode.jsonc` | Global config: default agent, subagent depth, shared permission rules (incl. MCP off by default), MCP servers, LSP. Bind-mounted to `~/.config/opencode` (read-write) |
 | `data/config/agents/` | Per-agent system prompts (bind-mounted read-write so you can edit from the host). Do **not** set `hidden: true` on a subagent - in V2 that removes it from the `subagent` tool catalog, so the orchestrator can no longer launch it |
@@ -310,6 +312,19 @@ subagents for work that would otherwise fill the orchestrator's context: broad
 reads (`explore`), one planner step per coder call, and one tester and one
 reviewer pass per batch.
 
+## Two hosts (home PC and VPS)
+
+The same repo runs on both hosts. Git carries everything shared: prompts, permissions, skills, MCP definitions and the generated agent files. Each host keeps what differs in places git does not carry:
+
+- `dev-agent/.env`: secrets (`GH_TOKEN`, passwords), the `DEV_AGENT_HOST` label, ports, UID/GID.
+- `dev-agent/data/host/`: extra MCP servers and a local LLM provider. Templates are in `dev-agent/host.example/`. Only the PC has the local llama-server.
+- Named volumes: provider credentials from `/connect`, pi auth and sessions, SSH keys. These are not shared; each host logs in on its own.
+- `dev-agent/data/projects/`: the working repos, cloned on each host.
+
+Sync: work on one host, commit, push; on the other host `git pull`. The generated agent files are committed, so a pull is enough and nothing has to be rendered on the VPS. Rebuild with `./manager.sh update dev-agent` only when `Dockerfile`, `host-config.py` or the compose file changed. After editing an overlay file, `./manager.sh restart dev-agent` runs the merge again.
+
+After editing a prompt, run `python3 dev-agent/render-agents.py`, then commit the result. `render-agents.py --check` (run by `check_contract.py`) fails when a generated file is stale.
+
 ## Troubleshooting
 
 ### `fork: Resource temporarily unavailable` / `failed to create new OS thread`
@@ -468,6 +483,8 @@ What differs from opencode:
 - Logs: `docker exec -it dev-agent tmux attach -t web`.
 
 ## Checks
+
+Run these after changes under `dev-agent/` (prompts, permissions, config, skills, `render-agents.py`), not after every edit. `check_contract.py` covers the prompts, the permissions, the agent descriptions and the generated files. `check_pi_agents.py` covers the pi layout. `check_orchestrator_shell.py` covers the orchestrator's shell rules.
 
 `python3 dev-agent/tests/check_pi_agents.py` checks the pi layout that pi-subagents and pi-permission-system depend on: tools allowlists, no nested delegation, and the policy split.
 

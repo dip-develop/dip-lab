@@ -35,7 +35,7 @@ Squash is the norm in main-only repos and it is safe here: with no `develop` the
 1. Branch from the base chosen in section 1 or 2. Commit in small single-purpose commits, matching the repo's commit style. Never stage `.env` files or secrets. In a repo that squash-merges those commits are collapsed into one, so the PR title and body must stand alone as the change's description.
 2. `git push -u origin <branch>`.
 3. `gh pr create --base <base>`. Always pass `--base`: without it, `gh` targets the default branch, which is often wrong here.
-4. PR body: a summary, why, a test plan, and `Refs #<n>` for the tracking issue (see AGENTS.md, Work tracking).
+4. PR body: three lines - what changed, why, and `Refs #<n>` for the tracking issue (see AGENTS.md, Work tracking). Add a test line only when tests ran.
 5. Stop after the PR is open and report its URL. Do not merge it - unless the operator explicitly authorises that PR in this conversation (section 6).
 
 ## 5. Drift and back-merge (repos with `develop` only)
