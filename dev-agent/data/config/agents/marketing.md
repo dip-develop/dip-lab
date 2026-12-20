@@ -3,6 +3,10 @@ description: "Business strategy: positioning, pricing, outreach. Edits only note
 mode: primary
 # Model: no pin. The agent inherits the session model.
 permissions:
+  # Skills: deny all, then allow this role's own skills (later rules win).
+  - action: skill
+    resource: "*"
+    effect: deny
   # Rules are evaluated with the LAST match winning (see opencode.jsonc).
   # The general deny must come FIRST so the specific allow below it can
   # actually take effect -- the reverse order (allow then deny) makes

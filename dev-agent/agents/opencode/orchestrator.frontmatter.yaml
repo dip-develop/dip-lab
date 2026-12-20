@@ -6,6 +6,10 @@ mode: primary
 # Explicit shell denies below override the broad read allows in the
 # shared list in opencode.jsonc (the agent rules are appended after it).
 permissions:
+  # Skills: deny all, then allow this role's own skills (later rules win).
+  - action: skill
+    resource: "*"
+    effect: deny
   - action: "subagent"
     resource: "*"
     effect: deny

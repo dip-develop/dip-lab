@@ -5,6 +5,10 @@ mode: subagent
 # dropped from the V2 subagent catalog, which is exactly what broke
 # delegation.
 permissions:
+  # Skills: deny all, then allow this role's own skills (later rules win).
+  - action: skill
+    resource: "*"
+    effect: deny
   - action: edit
     resource: "*"
     effect: deny

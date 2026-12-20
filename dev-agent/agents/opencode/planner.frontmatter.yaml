@@ -9,6 +9,13 @@ mode: subagent
 # the agent out of the primary-agent picker, so hiding is redundant as
 # well as harmful.
 permissions:
+  # Skills: deny all, then allow this role's own skills (later rules win).
+  - action: skill
+    resource: "*"
+    effect: deny
+  - action: skill
+    resource: "git-flow"
+    effect: allow
   - action: edit
     resource: "*"
     effect: deny
