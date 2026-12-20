@@ -25,6 +25,10 @@ proxy/certs/
 .opencode/
 .env.opencode
 dev-agent/docker-compose.override.yml
+# Per-host state under the tracked config dir: task files, task database, service config
+dev-agent/data/config/tasks/
+dev-agent/data/config/.tasks.db*
+dev-agent/data/config/service.json
 
 # IDE
 .idea/

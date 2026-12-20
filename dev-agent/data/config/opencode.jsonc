@@ -1,6 +1,8 @@
 {
   "$schema": "https://opencode.ai/config.json",
   "default_agent": "orchestrator",
+  // Scheduled tasks and session loops (opencode-tasks, needs Bun in the image).
+  "plugins": ["opencode-tasks"],
   // Currently inert: V2 accepts "share" but does not implement session
   // sharing yet (opencode.ai/v2/docs/config, "Sharing"). Stated once here
   // so the intent is on record and it starts working when the feature lands.

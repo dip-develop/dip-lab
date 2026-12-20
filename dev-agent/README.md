@@ -312,6 +312,15 @@ subagents for work that would otherwise fill the orchestrator's context: broad
 reads (`explore`), one planner step per coder call, and one tester and one
 reviewer pass per batch.
 
+## Scheduled tasks (opencode-tasks)
+
+The `opencode-tasks` plugin runs recurring tasks (cron markdown files) and one-off tasks, and session loops. The image ships Bun and the plugin's CLI. The container runs no systemd, so the scheduler tick is a plain loop (`tasks-tick`), started only when a host sets `OPENCODE_TASKS_TICK=1`.
+
+- Schedules are per host. Set `OPENCODE_TASKS_TICK=1` on each host that runs schedules. A task file with the same name on two hosts runs twice. Task files (`data/config/tasks/`), the task database and `service.json` stay out of git.
+- Unattended runs reject permission asks. A task needs its own `allow` rules in its frontmatter, otherwise it fails safely.
+- The container runs OpenCode's shared background service (`opencode-service`). Tasks, the web UI and the Android app all use it, so a task's session shows up in the clients.
+- Both hosts run the tick (`OPENCODE_TASKS_TICK=1`). A task file with the same name on both hosts runs twice, so keep the names different.
+
 ## Web and Android access
 
 The server listens on `OPENCODE_PORT` (default 4096) inside the container, and on `OPENCODE_BIND_IP:OPENCODE_PORT` on the host. The default bind is 127.0.0.1, which a phone cannot reach.
@@ -319,7 +328,7 @@ The server listens on `OPENCODE_PORT` (default 4096) inside the container, and o
 - Web: open `http://<bind>:4096` in a browser and log in as user `opencode` with `OPENCODE_SERVER_PASSWORD`.
 - Android: add the same address and password in the OpenCode app.
 - To reach it from the phone, set `OPENCODE_BIND_IP` to the host's VPN address, not a public one, and connect through the VPN. The password is HTTP Basic auth, so do not expose the port over plain HTTP on the internet.
-- QR pairing (`opencode pair`) is built around the shared background service. This container runs the standalone server, so use the address and password instead. If QR pairing is needed, switch the launch to service mode and test it.
+- QR pairing (`opencode pair`) uses the shared background service, which this container runs. Check it on the first start; the address and password always work.
 
 ## Two hosts (home PC and VPS)
 
@@ -356,8 +365,7 @@ it, and weakens the runaway guard.
 
 ## Differences from a stock opencode install
 
-- Always-on `opencode serve` (port 4096) in the foreground, as the container's main
-  process. No TUI session: the web UI and the Android app connect to the server. For
+- The shared OpenCode background service (port 4096) is the container's main process. No TUI session: the web UI, the Android app and the scheduled tasks all use it. For
   a shell: `docker exec -it dev-agent bash`.
 - Multi-agent config committed to the repo so the team shares one
   orchestrator/coder/review split. Override per-project with a project

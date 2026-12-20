@@ -335,6 +335,30 @@ check("/api/info" in compose and "-u opencode:$$OPENCODE_PASSWORD" in compose,
       "compose: healthcheck calls the authenticated API")
 check("tmux new-session -d -s dev" not in dockerfile, "Dockerfile: no TUI tmux session in the entrypoint")
 
+# opencode-tasks: plugin enabled in config, Bun and the CLI in the image, the tick script shipped,
+# and the per-host schedule state kept out of git.
+oc_config = text("data/config/opencode.jsonc")
+check('"plugins": ["opencode-tasks"]' in oc_config, "opencode.jsonc: opencode-tasks plugin enabled")
+check("bun install -g opencode-tasks@${OPENCODE_TASKS_VERSION}" in dockerfile and "bun.sh/install" in dockerfile,
+      "Dockerfile: Bun and opencode-tasks installed")
+check("COPY tasks-tick.sh /usr/local/bin/tasks-tick" in dockerfile and os.path.exists(os.path.join(DEV, "tasks-tick.sh")),
+      "Dockerfile: tick script shipped")
+check("OPENCODE_TASKS_TICK=${OPENCODE_TASKS_TICK:-0}" in compose, "compose: tick is off unless a host sets it")
+gitignore_root = open(os.path.join(DEV, "..", ".gitignore"), encoding="utf-8").read()
+check("dev-agent/data/config/.tasks.db*" in gitignore_root and "dev-agent/data/config/service.json" in gitignore_root
+      and "dev-agent/data/config/tasks/" in gitignore_root,
+      "gitignore: task files, task database and service config stay out of git")
+
+# Service mode: the container's main process is opencode-service, which sets the service
+# port, address and password and keeps the service running; no stdin prompts can hang it.
+service_script = text("opencode-service.sh")
+check('exec opencode-service"]' in dockerfile and "COPY opencode-service.sh /usr/local/bin/opencode-service" in dockerfile,
+      "Dockerfile: main process is the shared service, opencode-service")
+check("opencode service set password \"$OPENCODE_PASSWORD\"" in service_script
+      and "opencode service start" in service_script and "</dev/null" in service_script,
+      "opencode-service: sets password, starts the service, closes stdin")
+check("exec opencode serve" not in dockerfile, "Dockerfile: standalone serve is no longer the main process")
+
 passed = sum(results)
 print(f"{passed}/{len(results)} checks passed" if all(results)
       else f"{passed}/{len(results)} checks passed, {len(results) - passed} failed")

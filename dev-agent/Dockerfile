@@ -192,6 +192,10 @@ RUN mkdir -p /home/develop/.agents /home/develop/.pi/agent \
 COPY pi-extensions.sh /usr/local/bin/pi-extensions
 RUN chmod 755 /usr/local/bin/pi-extensions
 COPY host-config.py /usr/local/bin/host-config
+COPY tasks-tick.sh /usr/local/bin/tasks-tick
+RUN chmod 755 /usr/local/bin/tasks-tick
+COPY opencode-service.sh /usr/local/bin/opencode-service
+RUN chmod 755 /usr/local/bin/opencode-service
 RUN chmod 755 /usr/local/bin/host-config
 
 USER develop
@@ -241,6 +245,13 @@ RUN if [ "$OPENCODE_VERSION" = "latest" ]; then \
         curl -fsSL https://opencode.ai/v2/install | bash -s -- --version "$OPENCODE_VERSION"; \
     fi
 ENV PATH="/home/develop/.opencode/bin:${PATH}"
+
+# opencode-tasks (scheduled tasks plugin) needs Bun at runtime; its CLI runs the scheduler
+# tick (`opencode-tasks --run-once`). Latest, same policy as opencode.
+ARG OPENCODE_TASKS_VERSION=latest
+RUN curl -fsSL https://bun.sh/install | bash \
+    && /home/develop/.bun/bin/bun install -g opencode-tasks@${OPENCODE_TASKS_VERSION}
+ENV PATH="/home/develop/.bun/bin:${PATH}"
 
 # Standalone Dart SDK (stable channel) - kept independent of the Flutter
 # checkout below so pure-Dart projects (Serverpod, CLIs) get a `dart` on
@@ -381,13 +392,13 @@ RUN printf '\n# dev-agent toolchain PATH\nexport PATH="/opt/dart-sdk/bin:$PATH"\
 
 WORKDIR /home/develop/projects
 
-# `opencode serve` is the container's main process (PID 1 under tini, see
-# docker-compose.yml init: true). It runs in the foreground, which V2 recommends
-# for containers. pi-web runs in a detached tmux session `web` (logs:
-# docker exec -it dev-agent tmux attach -t web). There is no TUI session: the web
-# UI and the Android app connect to the server port. For a shell: docker exec -it dev-agent bash
+# The shared OpenCode background service is the container's main process, via
+# opencode-service (PID 1 under tini, see docker-compose.yml init: true). It serves the
+# web UI, the Android app and the scheduled tasks from one process. pi-web runs in a
+# detached tmux session `web` (logs: docker exec -it dev-agent tmux attach -t web). There
+# is no TUI session. For a shell: docker exec -it dev-agent bash
 #
 # The port binding (0.0.0.0 inside the container) is fine - the
 # host-side restriction happens via the ports: mapping in
 # docker-compose.yml (OPENCODE_PORT, default 4096; bind via OPENCODE_BIND_IP).
-ENTRYPOINT ["/bin/sh", "-c", "host-config; pi-extensions; tmux new-session -d -s web \"pi-web --hostname 0.0.0.0 --port $PI_WEB_PORT --no-open\" && exec opencode serve --hostname 0.0.0.0 --port $OPENCODE_PORT"]
+ENTRYPOINT ["/bin/sh", "-c", "host-config; pi-extensions; { [ \"$OPENCODE_TASKS_TICK\" = 1 ] && tmux new-session -d -s tasks tasks-tick; }; tmux new-session -d -s web \"pi-web --hostname 0.0.0.0 --port $PI_WEB_PORT --no-open\" && exec opencode-service"]

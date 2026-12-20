@@ -159,11 +159,14 @@ services:
       - PI_WEB_PASSWORD=${PI_WEB_PASSWORD:?set PI_WEB_PASSWORD in dev-agent/.env, see .env.example}
       - PI_WEB_NO_OPEN=1
       - PI_WEB_PORT=${PI_WEB_PORT:-4097}
-      # opencode serve listens on this port inside the container; the ENTRYPOINT and
+      # The OpenCode service listens on this port inside the container; opencode-service and
       # the healthcheck read it from here, so one variable controls both.
       - OPENCODE_PORT=${OPENCODE_PORT:-4096}
-      # Required: opencode serve is always-on and port-mapped. V2 reads its password from
-      # OPENCODE_PASSWORD; without it the server prints a random password at each start.
+      # Scheduler tick for opencode-tasks. Set to 1 on each host that runs schedules. Task files
+      # are per host; a task file with the same name on two hosts runs twice.
+      - OPENCODE_TASKS_TICK=${OPENCODE_TASKS_TICK:-0}
+      # Required: the OpenCode service is always-on and port-mapped. opencode-service sets
+      # it on the service, so every start uses this password.
       # The .env name stays OPENCODE_SERVER_PASSWORD. The web UI and the Android app use it too.
       - OPENCODE_PASSWORD=${OPENCODE_SERVER_PASSWORD:?set OPENCODE_SERVER_PASSWORD in dev-agent/.env, see .env.example}
       # Model provider credentials are not passed here: run `/connect`
