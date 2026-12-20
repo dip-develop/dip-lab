@@ -258,7 +258,7 @@ exception:
   container clears it; only `init: true` stops it recurring.
 - No `docker.sock` mount, no `--privileged`, no `cap_add`
 - Port 4096 bound to `127.0.0.1` by default; password-protected at the
-  application layer (`OPENCODE_SERVER_PASSWORD`)
+  application layer (`OPENCODE_SERVER_PASSWORD` in `.env`, passed to opencode as `OPENCODE_PASSWORD`)
 - Database access is server-side scoped to `dev_test_*` databases
   (test user) / `TEST_REDIS_DB` index (Redis), and client-side gated
   by the `db-safe` wrapper on PATH.
@@ -312,6 +312,15 @@ subagents for work that would otherwise fill the orchestrator's context: broad
 reads (`explore`), one planner step per coder call, and one tester and one
 reviewer pass per batch.
 
+## Web and Android access
+
+The server listens on `OPENCODE_PORT` (default 4096) inside the container, and on `OPENCODE_BIND_IP:OPENCODE_PORT` on the host. The default bind is 127.0.0.1, which a phone cannot reach.
+
+- Web: open `http://<bind>:4096` in a browser and log in as user `opencode` with `OPENCODE_SERVER_PASSWORD`.
+- Android: add the same address and password in the OpenCode app.
+- To reach it from the phone, set `OPENCODE_BIND_IP` to the host's VPN address, not a public one, and connect through the VPN. The password is HTTP Basic auth, so do not expose the port over plain HTTP on the internet.
+- QR pairing (`opencode pair`) is built around the shared background service. This container runs the standalone server, so use the address and password instead. If QR pairing is needed, switch the launch to service mode and test it.
+
 ## Two hosts (home PC and VPS)
 
 The same repo runs on both hosts. Git carries everything shared: prompts, permissions, skills, MCP definitions and the generated agent files. Each host keeps what differs in places git does not carry:
@@ -347,9 +356,9 @@ it, and weakens the runaway guard.
 
 ## Differences from a stock opencode install
 
-- Always-on `opencode serve` (port 4096), not the TUI. Drop into a normal
-  shell with `docker exec -it dev-agent tmux attach -t dev` for ad-hoc
-  work.
+- Always-on `opencode serve` (port 4096) in the foreground, as the container's main
+  process. No TUI session: the web UI and the Android app connect to the server. For
+  a shell: `docker exec -it dev-agent bash`.
 - Multi-agent config committed to the repo so the team shares one
   orchestrator/coder/review split. Override per-project with a project
   local `.opencode/opencode.json`.
@@ -417,7 +426,7 @@ Agents are written once and rendered for each tool:
 shared rules on comments, tests and verification scope - edit that one file
 instead of repeating the text in four bodies.
 
-Using pi: `docker exec -it dev-agent tmux attach -t dev`, then `pi`. The orchestrator is the main session. Its prompt comes from `data/pi/APPEND_SYSTEM.md`, generated from the orchestrator prompt and tagged as the active agent. pi has no agent switcher: the container's pi is the orchestrator.
+Using pi: `docker exec -it dev-agent pi`, or pi-web on port 4097. The orchestrator is the main session. Its prompt comes from `data/pi/APPEND_SYSTEM.md`, generated from the orchestrator prompt and tagged as the active agent. pi has no agent switcher: the container's pi is the orchestrator.
 
 Extensions are pinned in `dev-agent/pi-extensions.sh` and installed at container start into `~/.pi/agent/extensions/<folder>`. The folder name `subagent` is fixed: pi-subagents reads its config from `extensions/subagent/config.json`. `pi install` is not used. Host-provided packages (`pi-ai`, `pi-tui`, `pi-coding-agent`) are never installed into extension folders.
 

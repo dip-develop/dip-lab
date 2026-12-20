@@ -327,6 +327,14 @@ rendered = subprocess.run([sys.executable, os.path.join(DEV, "render-agents.py")
                           capture_output=True, text=True)
 check(rendered.returncode == 0, "generated agent files match their sources (render-agents --check)")
 
+# OpenCode V2 launch: the server reads OPENCODE_PASSWORD, the healthcheck uses the authenticated API,
+# and the container runs no TUI session (the web UI and the Android app connect to the server port).
+check("OPENCODE_PASSWORD=${OPENCODE_SERVER_PASSWORD:?" in compose and "- OPENCODE_SERVER_PASSWORD=" not in compose,
+      "compose: server password passed as OPENCODE_PASSWORD")
+check("/api/info" in compose and "-u opencode:$$OPENCODE_PASSWORD" in compose,
+      "compose: healthcheck calls the authenticated API")
+check("tmux new-session -d -s dev" not in dockerfile, "Dockerfile: no TUI tmux session in the entrypoint")
+
 passed = sum(results)
 print(f"{passed}/{len(results)} checks passed" if all(results)
       else f"{passed}/{len(results)} checks passed, {len(results) - passed} failed")

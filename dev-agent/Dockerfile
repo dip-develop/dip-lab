@@ -381,11 +381,13 @@ RUN printf '\n# dev-agent toolchain PATH\nexport PATH="/opt/dart-sdk/bin:$PATH"\
 
 WORKDIR /home/develop/projects
 
-# `opencode serve` runs as the container's main process. A detached
-# tmux session starts first and stays up independently so you can still
-# drop into a shell:  docker exec -it dev-agent tmux attach -t dev
+# `opencode serve` is the container's main process (PID 1 under tini, see
+# docker-compose.yml init: true). It runs in the foreground, which V2 recommends
+# for containers. pi-web runs in a detached tmux session `web` (logs:
+# docker exec -it dev-agent tmux attach -t web). There is no TUI session: the web
+# UI and the Android app connect to the server port. For a shell: docker exec -it dev-agent bash
 #
 # The port binding (0.0.0.0 inside the container) is fine - the
 # host-side restriction happens via the ports: mapping in
 # docker-compose.yml (OPENCODE_PORT, default 4096; bind via OPENCODE_BIND_IP).
-ENTRYPOINT ["/bin/sh", "-c", "host-config; pi-extensions; tmux new-session -d -s dev && tmux new-session -d -s web \"pi-web --hostname 0.0.0.0 --port $PI_WEB_PORT --no-open\" && exec opencode serve --hostname 0.0.0.0 --port $OPENCODE_PORT"]
+ENTRYPOINT ["/bin/sh", "-c", "host-config; pi-extensions; tmux new-session -d -s web \"pi-web --hostname 0.0.0.0 --port $PI_WEB_PORT --no-open\" && exec opencode serve --hostname 0.0.0.0 --port $OPENCODE_PORT"]
