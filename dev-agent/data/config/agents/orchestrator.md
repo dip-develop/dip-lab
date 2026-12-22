@@ -11,6 +11,21 @@ permissions:
   - action: skill
     resource: "*"
     effect: deny
+  # No MCP and no Code Mode: explicit denies, so no shared or overlay allow
+  # can grant them by accident. Host-only servers are denied by host-config.
+  # GitHub MCP stays off through the shared deny alone.
+  - action: "execute"
+    resource: "*"
+    effect: deny
+  - action: "dart_*"
+    resource: "*"
+    effect: deny
+  - action: "jaspr_*"
+    resource: "*"
+    effect: deny
+  - action: "serverpod_*"
+    resource: "*"
+    effect: deny
   - action: "subagent"
     resource: "*"
     effect: deny

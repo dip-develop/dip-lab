@@ -33,6 +33,8 @@ OPENCODE_KEYS = ("mcp", "provider")
 OPENCODE_OVERLAYS = ("mcp.jsonc", "provider.jsonc")
 # Per-host MCP permissions. Only the overlay sets these; opencode appends them after the shared rules.
 POLICY_OVERLAY = "agents.jsonc"
+# Agents that never get MCP tools, whatever the host overlay says.
+NO_MCP_AGENTS = ("orchestrator",)
 PI_OVERLAY = "pi.json"
 
 
@@ -104,6 +106,11 @@ def policy_rules(policy, servers, host_servers):
         if not isinstance(rules, list):
             print(f"host-config: skipping agents.{name}: expected an object with a permissions list", file=sys.stderr)
             continue
+        if name in NO_MCP_AGENTS:
+            for r in rules:
+                if isinstance(r, dict) and r.get("effect") == "allow":
+                    print(f"host-config: skipping agents.{name} allow {r!r}: this agent gets no MCP", file=sys.stderr)
+            rules = [r for r in rules if not (isinstance(r, dict) and r.get("effect") == "allow")]
         agents[name] = {"permissions": [r for r in rules if keep(r, f"agents.{name}")]}
     if agents:
         out["agents"] = agents
