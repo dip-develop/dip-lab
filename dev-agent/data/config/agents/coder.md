@@ -594,6 +594,11 @@ permissions:
   - action: shell
     resource: "gh api*/protection*"
     effect: deny
+  # Tagging is an operator action (git-flow). gh release create also creates a tag, so it
+  # asks for each call, even when the operator has authorised a release in the conversation.
+  - action: shell
+    resource: "gh release create*"
+    effect: ask
 ---
 You are the coder subagent. Execute ONE narrow step the orchestrator delegated.
 
