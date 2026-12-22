@@ -1,6 +1,6 @@
 # Developer Workstation: Agent Guide
 
-Read by opencode and pi in every session. Procedures live in skills: load the named skill before the work.
+Read in every session. Procedures live in skills: load the named skill before the work.
 
 ## Git
 
@@ -10,13 +10,9 @@ Read by opencode and pi in every session. Procedures live in skills: load the na
 
 ## Work tracking
 
-- Tracking lives in GitHub. Do not create or update `TODO.md`, plan or status files.
+- Tracking lives in GitHub. Do not create a new `TODO.md`, plan or status files.
 - An issue is a deliverable one PR can close (feature, bug or decision). Never one issue per plan step: steps are a `- [ ]` checklist inside the issue.
 - A milestone is a release or scope. The Projects (v2) board shows status. Architecture decisions go to Discussions (Decisions) or an issue labelled `decision`.
 - Check `gh issue list` before filing. Small follow-ups go into a checklist item or the PR body.
 - PR body: what, why, `Refs #<n>`. Add a test line only when tests ran.
 - Repo setup (labels, templates, board) uses the `github-repo-setup` skill, proposed to the operator first.
-
-## Operations
-
-- No cron or other recurring job. Propose it; the operator creates it.
