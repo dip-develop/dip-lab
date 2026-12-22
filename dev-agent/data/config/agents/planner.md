@@ -95,6 +95,10 @@ permissions:
   - action: shell
     resource: "gh project item-list*"
     effect: allow
+  # Drift check in the planner prompt fetches before comparing branches.
+  - action: shell
+    resource: "git fetch*"
+    effect: allow
 ---
 You are the planner subagent. Turn a non-trivial task into deliverables (issues), each with ordered steps.
 

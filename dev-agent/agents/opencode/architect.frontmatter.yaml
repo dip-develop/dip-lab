@@ -35,3 +35,10 @@ permissions:
   - action: "serverpod_*"
     resource: "*"
     effect: allow
+  # Read-only issue lookups named in the architect prompt.
+  - action: shell
+    resource: "gh issue list*"
+    effect: allow
+  - action: shell
+    resource: "gh issue view*"
+    effect: allow

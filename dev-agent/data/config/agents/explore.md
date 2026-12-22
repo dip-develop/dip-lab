@@ -101,6 +101,17 @@ permissions:
   - action: shell
     resource: "stat *"
     effect: allow
+  # backmerge-check: origin URL and gh login state, read-only.
+  - action: shell
+    resource: "git remote get-url*"
+    effect: allow
+  - action: shell
+    resource: "gh auth status*"
+    effect: allow
+  # Last match wins: keep the token output denied after the allow above.
+  - action: shell
+    resource: "gh auth status*--show-token*"
+    effect: deny
 ---
 
 You are the explore subagent. The orchestrator calls you for read-only lookups in the codebase and in repo and GitHub state.
