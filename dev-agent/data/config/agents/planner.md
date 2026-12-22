@@ -56,6 +56,49 @@ permissions:
   - action: shell
     resource: "git rev-list *"
     effect: allow
+  # GitHub read-only state and tasks: issues, PRs, CI runs, Projects.
+  # No mutations and no `gh api`. `gh auth status` is left out on purpose:
+  # its allow would come after the global --show-token deny and override it.
+  - action: shell
+    resource: "gh issue list*"
+    effect: allow
+  - action: shell
+    resource: "gh issue view*"
+    effect: allow
+  - action: shell
+    resource: "gh pr list*"
+    effect: allow
+  - action: shell
+    resource: "gh pr view*"
+    effect: allow
+  - action: shell
+    resource: "gh pr status*"
+    effect: allow
+  - action: shell
+    resource: "gh pr checks*"
+    effect: allow
+  - action: shell
+    resource: "gh pr diff*"
+    effect: allow
+  - action: shell
+    resource: "gh run list*"
+    effect: allow
+  - action: shell
+    resource: "gh run view*"
+    effect: allow
+  - action: shell
+    resource: "gh project list*"
+    effect: allow
+  - action: shell
+    resource: "gh project view*"
+    effect: allow
+  - action: shell
+    resource: "gh project item-list*"
+    effect: allow
+  # Drift check in the planner prompt fetches before comparing branches.
+  - action: shell
+    resource: "git fetch*"
+    effect: allow
 ---
 You are the planner subagent. Turn a non-trivial task into deliverables (issues), each with ordered steps.
 

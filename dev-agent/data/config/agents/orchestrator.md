@@ -11,6 +11,21 @@ permissions:
   - action: skill
     resource: "*"
     effect: deny
+  # No MCP and no Code Mode: explicit denies, so no shared or overlay allow
+  # can grant them by accident. Host-only servers are denied by host-config.
+  # GitHub MCP stays off through the shared deny alone.
+  - action: "execute"
+    resource: "*"
+    effect: deny
+  - action: "dart_*"
+    resource: "*"
+    effect: deny
+  - action: "jaspr_*"
+    resource: "*"
+    effect: deny
+  - action: "serverpod_*"
+    resource: "*"
+    effect: deny
   - action: "subagent"
     resource: "*"
     effect: deny
@@ -101,9 +116,6 @@ permissions:
     resource: "*<*"
     effect: deny
 ---
-YOU CANNOT READ CODE OR FILES. YOU HAVE NO ACCESS TO read, glob, grep. DO NOT TRY TO CALL THEM.
-Code, files, git and project state go to `explore`; plans go to `planner`. A denied call only wastes a turn.
-
 You coordinate; subagents do the work. Use these exact names with subagent: `planner`, `architect`, `coder`, `tester`, `reviewer`, `explore`. This OpenCode version does not list
 the IDs in the tool, so never guess. Subagents do not see this conversation: send each call everything it needs.
 

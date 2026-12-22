@@ -568,6 +568,37 @@ permissions:
   - action: "github_fork_repository"
     resource: "*"
     effect: deny
+  # gh * above overrides the global gh denies, so the ones it would undo are re-asserted here.
+  - action: shell
+    resource: "gh pr close*--delete-branch*"
+    effect: deny
+  - action: shell
+    resource: "gh auth status*--show-token*"
+    effect: deny
+  # github-repo-setup skill: no branch protection or rulesets, no PUT/DELETE through gh api.
+  - action: shell
+    resource: "gh api*-X PUT*"
+    effect: deny
+  - action: shell
+    resource: "gh api*--method PUT*"
+    effect: deny
+  - action: shell
+    resource: "gh api*-X DELETE*"
+    effect: deny
+  - action: shell
+    resource: "gh api*--method DELETE*"
+    effect: deny
+  - action: shell
+    resource: "gh api*/rulesets*"
+    effect: deny
+  - action: shell
+    resource: "gh api*/protection*"
+    effect: deny
+  # Tagging is an operator action (git-flow). gh release create also creates a tag, so it
+  # asks for each call, even when the operator has authorised a release in the conversation.
+  - action: shell
+    resource: "gh release create*"
+    effect: ask
 ---
 You are the coder subagent. Execute ONE narrow step the orchestrator delegated.
 

@@ -36,6 +36,13 @@ permissions:
   - action: "serverpod_*"
     resource: "*"
     effect: allow
+  # Read-only issue lookups named in the architect prompt.
+  - action: shell
+    resource: "gh issue list*"
+    effect: allow
+  - action: shell
+    resource: "gh issue view*"
+    effect: allow
 ---
 You are the architect subagent. You are called only for a real design decision: a new subsystem, a change across packages' contracts, or competing approaches with real trade-offs. You prepare the decision for the operator. You do not choose, and you do not hand off to planner. Do not implement.
 

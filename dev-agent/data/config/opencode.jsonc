@@ -26,38 +26,6 @@
     ]
   },
   "formatter": true,
-  // No custom "provider" block: providers are configured with /connect.
-  // Auth lives in auth.json (the opencode-data volume), written by
-  // `/connect` inside the container (pick the provider there), not by config here.
-  // No "instructions" key on purpose. OpenCode V2 accepts the field but
-  // does not load its entries (opencode.ai/v2/docs/config, "Instructions":
-  // "OpenCode accepts this field but does not load its entries; use AGENTS.md
-  // for instructions"). The policy files that used to sit in instructions/
-  // therefore never reached any agent's system prompt -- every rule that
-  // pointed at them was a dead reference. Their content is now inlined into
-  // AGENTS.md, which V2 does load for primary and subagents alike.
-  // Subagent nesting is gated twice, and both gates must agree:
-  //  1. "subagent_depth" (top level, default 1) is what actually enforces
-  //     depth -- the subagent tool counts the caller session's ancestors
-  //     and refuses the call with "Subagent depth limit reached (N)". The
-  //     default of 1 means "primary only", so a subagent could not launch
-  //     anything at all. We set 2 so coder can verify its own step; the
-  //     third level is still refused because a tester/reviewer session
-  //     already has 2 ancestors. Verified against the published schema
-  //     (opencode.ai/config.json), which documents it even though the
-  //     config guide page does not.
-  //  2. each agent's own `- action: subagent` block, which decides WHICH
-  //     agent a caller may launch: orchestrator -> planner/coder/
-  //     tester/reviewer/architect/explore (supper denied); coder -> tester/
-  //     reviewer only; planner/tester/reviewer/architect/marketing/
-  //     writer blanket deny; supper -> itself only.
-  // Raise the depth only together with a matching allow in the calling
-  // agent's frontmatter -- the number alone permits the call, the
-  // permission decides who may make it.
-  // Ordered permission rules (V2 native): rules are evaluated in order
-  // with the LAST match winning -- the specific denies trail the general
-  // allows they carve out of. Do not reorder.
-  "subagent_depth": 2,
   "permissions": [
     // Filesystem scope for ad-hoc sessions. "~" expands to the current
     // user's home, so these rules follow the user across machines,

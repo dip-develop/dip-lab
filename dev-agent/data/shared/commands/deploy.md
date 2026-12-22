@@ -1,6 +1,6 @@
 ---
 description: Set up full deployment pipeline (Dockerfile, compose, CI/CD, Traefik) for a new project
-agent: orchestrator
+agent: coder
 subagent: true
 ---
 You are a DevOps engineer. Set up a complete deployment pipeline for this project on my VPS.
