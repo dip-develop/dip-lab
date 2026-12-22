@@ -70,7 +70,7 @@ def write(path, data):
         f.write("\n")
 
 
-def policy_rules(policy, servers):
+def policy_rules(policy, servers, host_servers):
     """Keep only overlay permission rules that target an MCP tool of a configured server.
 
     opencode appends the overlay after the shared rules, and the last match wins. Without this
@@ -88,8 +88,16 @@ def policy_rules(policy, servers):
         return ok
 
     out = {}
-    if isinstance(policy.get("permissions"), list):
-        out["permissions"] = [r for r in policy["permissions"] if keep(r, "permissions")]
+    perms = [r for r in (policy.get("permissions") or []) if keep(r, "permissions")] \
+        if isinstance(policy.get("permissions"), list) else []
+    # A server defined only on this host is hidden by default: its tools would otherwise be
+    # listed in every request for every agent (Code Mode is off, so MCP tools are listed directly).
+    denied = {r["action"] for r in perms if r.get("effect") == "deny"}
+    for s in sorted(host_servers):
+        if f"{s}_*" not in denied:
+            perms.insert(0, {"action": f"{s}_*", "resource": "*", "effect": "deny"})
+    if perms:
+        out["permissions"] = perms
     agents = {}
     for name, body in (policy.get("agents") or {}).items():
         rules = body.get("permissions") if isinstance(body, dict) else None
@@ -110,7 +118,8 @@ def main():
         extra = overlay(name)
         oc = merge(oc, {k: v for k, v in extra.items() if k in OPENCODE_KEYS})
     servers = set((oc.get("mcp") or {}).get("servers") or {})
-    oc.update(policy_rules(overlay(POLICY_OVERLAY), servers))
+    host_servers = set(((overlay("mcp.jsonc").get("mcp") or {}).get("servers") or {}))
+    oc.update(policy_rules(overlay(POLICY_OVERLAY), servers, host_servers))
     write(OUT_OPENCODE, oc)
 
     if "--opencode-only" not in sys.argv:
