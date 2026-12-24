@@ -1,6 +1,7 @@
 services:
   gallery-server:
-    image: ghcr.io/immich-app/immich-server:v3
+    # Follows IMMICH_VERSION (default: release = latest). Server and ML must match.
+    image: ghcr.io/immich-app/immich-server:${IMMICH_VERSION:-release}
     container_name: gallery-server
     restart: always
     env_file:
@@ -53,7 +54,7 @@ services:
     #   - "traefik.http.services.immich.loadbalancer.server.port=2283"
 
   gallery-ml:
-    image: ghcr.io/immich-app/immich-machine-learning:release
+    image: ghcr.io/immich-app/immich-machine-learning:${IMMICH_VERSION:-release}
     container_name: gallery-ml
     restart: always
     volumes:
