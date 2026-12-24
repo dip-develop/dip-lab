@@ -14,7 +14,6 @@ Files in `data/host/`:
 
 - `mcp.jsonc`: extra MCP servers for opencode. Only the `mcp` key is read here.
 - `provider.jsonc`: a provider for opencode, for example a local model. Only the `provider` key is read here.
-- `pi.json`: extra MCP servers for pi, in pi's `mcpServers` format.
 
 Overlays merge on top of the shared files. An overlay can add or replace an entry, but it cannot remove a shared one.
 

@@ -169,28 +169,10 @@ RUN mkdir -p /home/develop/.ssh /home/develop/.local/share/opencode \
              /home/develop/.local/share/opencode \
              /home/develop/.dartServer /home/develop/.dart-tool
 
-# pi dev agent (pi-coding-agent). Installed globally as root so the binary
-# lives in the image. Its extensions (pi-subagents, pi-permission-system, ...)
-# are pinned in pi-extensions.sh and installed into the pi-state volume.
-# pi-subagents 0.84.0 needs pi >= 1.2.0.
-ARG PI_VERSION=1.4.0
-RUN npm install -g @earendil-works/pi-coding-agent@${PI_VERSION} \
-    && pi --version
+# Mount point for the shared layer (~/.agents).
+RUN mkdir -p /home/develop/.agents \
+    && chown -R develop:develop /home/develop/.agents
 
-# pi-web: browser UI for pi (@agegr/pi-web). Installed to a prefix owned by
-# develop, not /usr/lib, because it writes its .next cache inside its own
-# package directory at runtime. Pinned like the other tools.
-ARG PI_WEB_VERSION=0.12.2
-RUN npm install --prefix /opt/pi-web @agegr/pi-web@${PI_WEB_VERSION} \
-    && chown -R develop:develop /opt/pi-web
-ENV PATH="/opt/pi-web/node_modules/.bin:${PATH}"
-
-# Mount points for the shared layer (~/.agents) and pi state (~/.pi/agent).
-RUN mkdir -p /home/develop/.agents /home/develop/.pi/agent \
-    && chown -R develop:develop /home/develop/.agents /home/develop/.pi
-
-COPY pi-extensions.sh /usr/local/bin/pi-extensions
-RUN chmod 755 /usr/local/bin/pi-extensions
 COPY host-config.py /usr/local/bin/host-config
 COPY tasks-tick.sh /usr/local/bin/tasks-tick
 RUN chmod 755 /usr/local/bin/tasks-tick
@@ -394,11 +376,10 @@ WORKDIR /home/develop/projects
 
 # The shared OpenCode background service is the container's main process, via
 # opencode-service (PID 1 under tini, see docker-compose.yml init: true). It serves the
-# web UI, the Android app and the scheduled tasks from one process. pi-web runs in a
-# detached tmux session `web` (logs: docker exec -it dev-agent tmux attach -t web). There
-# is no TUI session. For a shell: docker exec -it dev-agent bash
+# web UI, the Android app and the scheduled tasks from one process. There is no TUI
+# session. For a shell: docker exec -it dev-agent bash
 #
 # The port binding (0.0.0.0 inside the container) is fine - the
 # host-side restriction happens via the ports: mapping in
 # docker-compose.yml (OPENCODE_PORT, default 4096; bind via OPENCODE_BIND_IP).
-ENTRYPOINT ["/bin/sh", "-c", "host-config; pi-extensions; { [ \"$OPENCODE_TASKS_TICK\" = 1 ] && tmux new-session -d -s tasks tasks-tick; }; tmux new-session -d -s web \"pi-web --hostname 0.0.0.0 --port $PI_WEB_PORT --no-open\" && exec opencode-service"]
+ENTRYPOINT ["/bin/sh", "-c", "host-config; { [ \"$OPENCODE_TASKS_TICK\" = 1 ] && tmux new-session -d -s tasks tasks-tick; }; exec opencode-service"]
