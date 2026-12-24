@@ -348,6 +348,28 @@ for agent, command, expected in cases:
     got = effective_shell(agent, command)
     check(got == expected, f"permissions: {agent}: '{command[:70]}' is {expected} (got {got})")
 
+# Browser checks: the screenshot helper, /web-check, the permissions behind them, and Chromium's /dev/shm.
+WEB_SHOT = "data/shared/bin/web-shot.sh"
+web_shot_path = os.path.join(DEV, WEB_SHOT)
+check(os.path.exists(web_shot_path) and os.access(web_shot_path, os.X_OK), "web-shot.sh is present and executable")
+web_shot = text(WEB_SHOT)
+check(web_shot.startswith("#!/bin/sh") and "set -eu" in web_shot, "web-shot.sh: POSIX shell with strict mode")
+for flag in ("--headless=new", "--no-sandbox", "--disable-dev-shm-usage", "--screenshot="):
+    check(flag in web_shot, f"web-shot.sh: chromium runs with {flag}")
+check("timeout 90" in web_shot, "web-shot.sh: a hung browser is killed after 90 seconds")
+check(os.path.exists(os.path.join(DEV, "data/shared/commands/web-check.md")), "command: /web-check exists")
+check("agent: tester" in text("data/shared/commands/web-check.md"), "web-check: runs on the tester role")
+for role in ("coder", "tester"):
+    check(effective_shell(role, "/home/develop/.agents/bin/web-shot.sh http://localhost/ desktop home") == "allow",
+          f"permissions: {role} may run the screenshot helper")
+check(effective_shell("tester", "chromium --headless=new http://localhost/") == "ask",
+      "permissions: tester has no direct browser command (it uses the helper)")
+check(effective_shell("tester", "npx --yes playwright@latest test") == "ask",
+      "permissions: tester cannot run arbitrary npx (only the pinned Lighthouse)")
+check("shm_size:" in compose and "1gb" in compose, "compose: dev-agent has shm_size 1gb for Chromium")
+check("web-shot.sh" in text("data/shared/agents/tester.md") or "web-check" in text("data/shared/agents/tester.md"),
+      "tester prompt: points browser checks at the helper")
+
 passed = sum(results)
 print(f"{passed}/{len(results)} checks passed" if all(results)
       else f"{passed}/{len(results)} checks passed, {len(results) - passed} failed")

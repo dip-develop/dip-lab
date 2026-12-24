@@ -158,6 +158,11 @@ available in both the TUI and the web UI:
   changes it would make, and apply them only after approval.
 - `/milestone-status` - read-only progress per milestone: open and closed issues,
   due date, and issues missing from the board.
+- `/web-check [url]` - screenshots of a running web app at desktop and mobile
+  sizes, plus its browser console errors (delegates to `tester`; the helper
+  is `/home/develop/.agents/bin/web-shot.sh`; screenshots land in
+  `/tmp/opencode/shots/` inside the container. To copy them to the host:
+  `docker cp dev-agent:/tmp/opencode/shots ./shots`).
 - `/lighthouse [url]` - Lighthouse mobile performance audit (delegates to the
   `tester` subagent; default URL https://dipdev.de/).
 

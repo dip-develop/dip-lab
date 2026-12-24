@@ -64,6 +64,8 @@ services:
     image: diplab/dev-agent:local
     container_name: dev-agent
     restart: unless-stopped
+    # Chromium (web-shot.sh, /web-check, /lighthouse) uses /dev/shm; Docker's 64 MB default makes it crash.
+    shm_size: "1gb"
 
     # Put Docker's tini at PID 1. The image ENTRYPOINT ends in
     # `exec opencode serve`, so opencode IS PID 1 - and it does not reap
