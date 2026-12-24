@@ -35,6 +35,8 @@
     { "action": "external_directory", "resource": "*", "effect": "ask" },
     { "action": "external_directory", "resource": "~/projects/**", "effect": "allow" },
     { "action": "external_directory", "resource": "~/develop/**", "effect": "allow" },
+    // Capitalised variant: the PC checkout lives under ~/Develop (case-sensitive on Linux).
+    { "action": "external_directory", "resource": "~/Develop/**", "effect": "allow" },
     // The Packages section of AGENTS.md allows surgical ~/.pub-cache reads as a
     // last resort; without this every one of them asks for approval.
     { "action": "external_directory", "resource": "~/.pub-cache/**", "effect": "allow" },
