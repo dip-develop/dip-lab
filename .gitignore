@@ -6,7 +6,6 @@
 */data/*
 !dev-agent/data/config/
 !dev-agent/data/shared/
-!dev-agent/data/pi/
 
 # Proxy (sensitive)
 proxy/acme.json

@@ -8,15 +8,13 @@ per-agent MCP permissions (agents.jsonc).
 A missing overlay file is fine. A broken one is skipped with a warning, so the container still
 starts on the shared config.
 
-Writes two files on every start (never committed):
+Writes one file on every start (never committed):
   ~/.local/state/dev-agent/opencode.jsonc   OPENCODE_CONFIG points here; holds only mcp and provider
-  ~/.pi/agent/mcp.json                      pi reads its MCP servers from here
 
 Outside the container (native opencode on a PC) the same merge runs with the paths overridden:
-  DEV_AGENT_SHARED_MCP   directory with the shared opencode.jsonc and pi.json (default ~/.agents/mcp)
+  DEV_AGENT_SHARED_MCP   directory with the shared opencode.jsonc (default ~/.agents/mcp)
   DEV_AGENT_HOST_DIR     directory with the host overlay (default ~/.config/dev-agent-host)
   DEV_AGENT_OPENCODE_OUT file to write the merged opencode config to (default as above)
-  --opencode-only       skip the pi files, so a native run does not touch ~/.pi
 """
 import json
 import os
@@ -28,14 +26,12 @@ SHARED = os.environ.get("DEV_AGENT_SHARED_MCP") or os.path.join(HOME, ".agents",
 HOST = os.environ.get("DEV_AGENT_HOST_DIR") or os.path.join(HOME, ".config", "dev-agent-host")
 OUT_OPENCODE = os.environ.get("DEV_AGENT_OPENCODE_OUT") or os.path.join(
     HOME, ".local", "state", "dev-agent", "opencode.jsonc")
-OUT_PI = os.path.join(HOME, ".pi", "agent", "mcp.json")
 OPENCODE_KEYS = ("mcp", "provider")
 OPENCODE_OVERLAYS = ("mcp.jsonc", "provider.jsonc")
 # Per-host MCP permissions. Only the overlay sets these; opencode appends them after the shared rules.
 POLICY_OVERLAY = "agents.jsonc"
 # Agents that never get MCP tools, whatever the host overlay says.
 NO_MCP_AGENTS = ("orchestrator",)
-PI_OVERLAY = "pi.json"
 
 
 def load(path):
@@ -129,12 +125,7 @@ def main():
     oc.update(policy_rules(overlay(POLICY_OVERLAY), servers, host_servers))
     write(OUT_OPENCODE, oc)
 
-    if "--opencode-only" not in sys.argv:
-        pi = load(os.path.join(SHARED, "pi.json"))
-        pi = merge(pi, overlay(PI_OVERLAY))
-        write(OUT_PI, pi)
-
-    overlays = [n for n in OPENCODE_OVERLAYS + (POLICY_OVERLAY, PI_OVERLAY)
+    overlays = [n for n in OPENCODE_OVERLAYS + (POLICY_OVERLAY,)
                 if os.path.isfile(os.path.join(HOST, n))]
     print(f"host-config: host={host}, overlay files={overlays or 'none'}")
 

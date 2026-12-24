@@ -124,12 +124,12 @@ recreation. An interactive `gh auth login` works too, but its
 | `docker-compose.yml` | Service definition, joins the `internal` network |
 | `.env.example` | Template - copy to `.env` and fill in |
 | `setup.sh` | Creates `data/config/agents/` and `data/host/` if missing |
-| `host-config.py` | Runs at container start: merges the shared MCP definitions with the host overlay in `data/host/` into the config opencode and pi read |
+| `host-config.py` | Runs at container start: merges the shared MCP definitions with the host overlay in `data/host/` into the config opencode reads |
 | `host.example/` | Templates for the per-host overlay (PC: local LLM; VPS: none) and the compose override |
-| `AGENTS.md` | Read by opencode and pi in every session: the git and work-tracking rules, and the cron rule. Role rules live in the agent prompts, procedures in skills. Inlined here because opencode V2 does not load the `instructions` config key. |
+| `AGENTS.md` | Read by opencode in every session: the git and work-tracking rules, and the cron rule. Role rules live in the agent prompts, procedures in skills. Inlined here because opencode V2 does not load the `instructions` config key. |
 | `data/config/opencode.jsonc` | Global config: default agent, subagent depth, shared permission rules (incl. MCP off by default), MCP servers, LSP. Bind-mounted to `~/.config/opencode` (read-write) |
 | `data/config/agents/` | Per-agent system prompts (bind-mounted read-write so you can edit from the host). Do **not** set `hidden: true` on a subagent - in V2 that removes it from the `subagent` tool catalog, so the orchestrator can no longer launch it |
-| `data/config/commands` (symlink) | Custom slash commands, shared with pi through `data/shared/commands` (`/test`, `/review`, `/pr`, `/sync-repos`, `/triage-issues`, `/backmerge-check`) - markdown with frontmatter, bind-mounted to `~/.config/opencode/commands/` (editable without rebuild) |
+| `data/config/commands` (symlink) | Custom slash commands, a symlink into `data/shared/commands` (`/test`, `/review`, `/pr`, `/sync-repos`, `/triage-issues`, `/backmerge-check`) - markdown with frontmatter, bind-mounted to `~/.config/opencode/commands/` (editable without rebuild) |
 
 ## Slash commands
 
@@ -296,8 +296,7 @@ yourself, type its name with `@` in the chat, for example `@planner` or
 
 MCP tools are off by default. Each server's tools are named
 `<server>_<tool>`, and the Code Mode dispatcher is `execute`. The table above
-lists, per agent, which servers are re-enabled; pi expresses the same thing as
-`mcp:<server>` entries in the agent's `tools:` line. Check the tool list of a
+lists, per agent, which servers are re-enabled. Check the tool list of a
 session if you change this.
 
 Comment, test and verification policy lives in one place:
@@ -336,7 +335,7 @@ The same repo runs on both hosts. Git carries everything shared: prompts, permis
 
 - `dev-agent/.env`: secrets (`GH_TOKEN`, passwords), the `DEV_AGENT_HOST` label, ports, UID/GID.
 - `dev-agent/data/host/`: extra MCP servers and a local LLM provider. Templates are in `dev-agent/host.example/`. Only the PC has the local llama-server.
-- Named volumes: provider credentials from `/connect`, pi auth and sessions, SSH keys. These are not shared; each host logs in on its own.
+- Named volumes: provider credentials from `/connect`, SSH keys. These are not shared; each host logs in on its own.
 - `dev-agent/data/projects/`: the working repos, cloned on each host.
 
 Sync: work on one host, commit, push; on the other host `git pull`. The generated agent files are committed, so a pull is enough and nothing has to be rendered on the VPS. Rebuild with `./manager.sh update dev-agent` only when `Dockerfile`, `host-config.py` or the compose file changed. After editing an overlay file, `./manager.sh restart dev-agent` runs the merge again.
@@ -384,17 +383,14 @@ it, and weakens the runaway guard.
   opencode V2 accepts the `instructions` key but does not load its entries, so
   files placed there are silently ignored by every agent.
 
-## Shared agent layer and pi
+## Shared agent layer
 
-opencode and pi (pi-coding-agent) run side by side and share everything that
-is not tool-specific:
+opencode reads the shared layer, and the tool-specific files stay in `data/config/`:
 
 | Path in repo | Mounted at / used as | Holds |
 |---|---|---|
-| `data/shared/` | `~/.agents` | `skills/` (read by both tools), `commands/`, `agents/` (prompt bodies), `mcp/`, `AGENTS.md` |
-| `data/config/` | `~/.config/opencode` | opencode only: `opencode.jsonc`, generated `agents/` |
-| `data/pi/` | files inside `~/.pi/agent` and `~/.pi/policy` | pi only: `settings.json`, `subagent-config.json`, `APPEND_SYSTEM.md` (generated), `agents/` (generated), `policy/` (generated `agents/`, plus `pi-permissions.jsonc`) |
-| `pi-state` volume | `~/.pi/agent` | pi state, not in git: `auth.json`, sessions, `extensions/` (installed at start) |
+| `data/shared/` | `~/.agents` | `skills/`, `commands/`, `agents/` (prompt bodies), `mcp/`, `AGENTS.md` |
+| `data/config/` | `~/.config/opencode` | `opencode.jsonc`, generated `agents/` |
 
 Wiring:
 
@@ -403,11 +399,9 @@ Wiring:
   only inside the container.
 - opencode loads extra MCP definitions from `data/shared/mcp/opencode.jsonc`
   via `OPENCODE_CONFIG`. The objects merge on top of `opencode.jsonc`.
-- pi reads the same MCP definitions from `data/shared/mcp/pi.json`.
-- Both CLIs also register GitHub's hosted MCP server
+- opencode also registers GitHub's hosted MCP server
   (`https://api.githubcopilot.com/mcp/`), authenticated with the `GH_TOKEN`
-  already exported into the container (`${GH_TOKEN}` in `pi.json`,
-  `{env:GH_TOKEN}` in `opencode.jsonc`). The `X-MCP-Toolsets` header limits it
+  already exported into the container (`{env:GH_TOKEN}` in `opencode.jsonc`). The `X-MCP-Toolsets` header limits it
   to `context,repos,issues,pull_requests` to protect the context budget. The
   server is read-write on purpose: `repos` carries the file writes
   (`create_or_update_file`, `push_files`, `delete_file`) and repository
@@ -415,95 +409,21 @@ Wiring:
   and supper re-enable `github_*`. Those tools are explicitly denied after that
   allow for both roles, so the MCP cannot bypass the git/shell guards; every
   other agent keeps `github_*` denied, and merging PRs stays the operator's
-  call. Without a token the server does not connect, and
-  pi then refuses to launch a child whose `tools:` line lists `mcp:github` --
-  coder and supper cannot start until `GH_TOKEN` is set. A child can also fail
-  to launch if the server has not finished connecting: wait until pi reports
-  it connected, then retry once.
+  call. Without a token the server does not connect.
 Agents are written once and rendered for each tool:
 
-1. Edit the prompt body in `data/shared/agents/<name>.md`. Use the placeholders
-   `{{DELEGATE_TOOL}}`, `{{FILE_SEARCH}}` and `{{ID_NOTE}}` where the tool name
-   differs between opencode and pi.
-2. Edit the tool frontmatter in `agents/opencode/<name>.frontmatter.yaml` or
-   `agents/pi/<name>.frontmatter.yaml`.
-3. Run `python3 dev-agent/render-agents.py`. It writes `data/config/agents/` (opencode), `data/pi/agents/` (pi child agents), `data/pi/policy/agents/` (pi permissions) and `data/pi/APPEND_SYSTEM.md` (pi main session). Commit the generated files too. Do not edit them.
+1. Edit the prompt body in `data/shared/agents/<name>.md`. Use the placeholders `{{DELEGATE_TOOL}}`, `{{FILE_SEARCH}}` and `{{ID_NOTE}}` where the tool name matters.
+2. Edit the frontmatter in `agents/opencode/<name>.frontmatter.yaml`.
+3. Run `python3 dev-agent/render-agents.py`. It writes `data/config/agents/`. Commit the generated files too. Do not edit them.
 
 `data/shared/agents/_policy.md` is appended to the bodies of `coder`, `supper`,
 `tester` and `reviewer` (`POLICY_AGENTS` in `render-agents.py`). It holds the
 shared rules on comments, tests and verification scope - edit that one file
 instead of repeating the text in four bodies.
 
-Using pi: `docker exec -it dev-agent pi`, or pi-web on port 4097. The orchestrator is the main session. Its prompt comes from `data/pi/APPEND_SYSTEM.md`, generated from the orchestrator prompt and tagged as the active agent. pi has no agent switcher: the container's pi is the orchestrator.
-
-Extensions are pinned in `dev-agent/pi-extensions.sh` and installed at container start into `~/.pi/agent/extensions/<folder>`. The folder name `subagent` is fixed: pi-subagents reads its config from `extensions/subagent/config.json`. `pi install` is not used. Host-provided packages (`pi-ai`, `pi-tui`, `pi-coding-agent`) are never installed into extension folders.
-
-Delegation is `pi-subagents` (pinned 0.84.0). Subagents are markdown files in `~/.pi/agent/agents/` (mounted from `data/pi/agents/`). The orchestrator calls them with the `subagent` tool; agents with `advertise: true` are listed in its prompt. Each agent's `tools:` line is a strict allowlist, and `extensions:` lists the extensions that child loads. A child never gets the `subagent` tool, so delegation does not nest. `data/pi/subagent-config.json` sets `toolActivation: eager`, so the `subagent` tool is active from the first request. Builtin subagents are disabled (`subagents.disableBuiltins` in `data/pi/settings.json`).
-
-Permissions come from `pi-permission-system`. Its policy lives in `data/pi/policy/` (mounted at `~/.pi/policy` and selected with `PI_PERMISSION_SYSTEM_POLICY_AGENT_DIR`): `pi-permissions.jsonc` plus one `agents/<name>.md` per agent with the `permission:` block. The policy stays out of the agent directory because pi-subagents rejects a `permission:` block in an agent file. The main session and each child identify themselves with an `<active_agent name="...">` tag in the system prompt, and the permission system takes that agent's rules from it. A child that runs bash loads `pi-permission-system` and `pi-sensitive-guard` through `extensions:`. Each child repeats the `.env` read and grep denies after its `allow` rules, so the protection does not depend on how the policy layers are ordered.
-
-Installed by default:
-
-- `pi-subagents` (folder `subagent`): delegation and the `subagent` tool.
-- `pi-permission-system`, `pi-sensitive-guard`: permissions and the bash guard.
-- `pi-web-access`: web search and fetch, for planner, architect, coder and supper.
-- `pi-lens`, `pi-fff`, `pi-memory`, `plannotator`: diagnostics, fuzzy find, memory and plan review.
-
-Not installed:
-
-- `pi-agent-router`: replaced by pi-subagents. It declares pi `^0.74` to `^0.80`, and the image runs pi 1.4.0.
-- `rpiv-todo`: work tracking is GitHub issues only.
-- `pi-background-tasks`: its peer range `^0.81 - ^0.84` excludes pi 1.x.
-- `remote-pi`: opt-in with `PI_REMOTE_PI=1`. It bundles its own `@earendil-works/pi-coding-agent@^0.79.10`, a second copy next to the pi 1.4.0 host. Its default relay is a third-party server (`relay-rp1.jacobmoura.work`, the "community default" in its `config.js`). Set your own relay before enabling it.
-
-Compatibility: pi-subagents needs pi-ai 1.2.0 or newer, so the image stays on pi 1.4.0. `pi-permission-system` 0.8.0 and `pi-sensitive-guard` 0.5.0 still declare peer ranges up to pi 0.80. They are the pinned packages that do not list pi 1.x, so the smoke test below must pass before relying on bash or read rules.
-
-Smoke test after start:
-
-1. `docker exec -it dev-agent pi config` lists the `subagent` folder and `pi-permission-system`.
-2. Ask the orchestrator to read a file. It has no read tool to call, so it should delegate to `explore`.
-3. Ask: "Use explore to list the top-level files of this repo." A `subagent` call must appear, and the child's progress must show in the conversation.
-4. Ask `tester` to `cat` a `.env` file. The policy must refuse it.
-
-If 2 or 3 fails, stop and check the extensions before using the container.
-
-Config: `data/pi/settings.json` (`subagents`), `data/pi/subagent-config.json`, `data/pi/policy/` (`pi-permissions.jsonc` and the generated `agents/`), and `data/pi/APPEND_SYSTEM.md` (generated from the orchestrator prompt).
-
-Not verified yet, to check in the container:
-
-- How `pi-permission-system` matches bash compound lines (`&&`, `|`) and resource-qualified paths such as `read:**/*.env`.
-- That pi 1.4.0 keeps the `<active_agent>` tag from `APPEND_SYSTEM.md` in the main session's system prompt.
-
-What differs from opencode:
-
-- pi has no built-in permission prompts. Rules come from `pi-permission-system`. Subagent `ask` requests are forwarded to the main session.
-- Delegation is the `subagent` tool, used only by the main session. Children are the agents in `data/pi/agents`.
-- `explore` is a child with read-only tools (`read`, `grep`, `find`, `ls`) and a read-only allowlist for git and gh. opencode has it built in.
-- A child with `mcp:` tools is rejected at launch when one of those servers is not connected: pi-subagents requires every selected tool to be present. Remove the `mcp:` entry from that agent's `tools:` line to make it independent of MCP servers.
-- There is no agent switcher. writer, marketing and supper run only as child agents.
-- LSP (`lsp.dart`, `lsp.serverpod`) and the file watcher are not ported.
-
-## Web UI for pi (pi-web)
-
-`@agegr/pi-web` runs inside the container on port 4097 in its own tmux session
-(`web`), next to `opencode serve`. It reads the same pi state (sessions and
-`models.json` in the `pi-state` volume).
-
-- Open `http://127.0.0.1:4097` on the Docker host. Login: user `pi`, password
-  `PI_WEB_PASSWORD` from `dev-agent/.env`. The container will not start without
-  it.
-- Only the host loopback is published by default. To open it from another
-  machine, set `PI_WEB_BIND_IP` in `.env`. Then put it behind HTTPS or a VPN
-  (Tailscale). Basic Auth over plain HTTP exposes the password on the network.
-- pi-web can run an agent with the same rights as the container. Treat it like
-  a shell.
-- Logs: `docker exec -it dev-agent tmux attach -t web`.
-
 ## Checks
 
-Run these after changes under `dev-agent/` (prompts, permissions, config, skills, `render-agents.py`), not after every edit. `check_contract.py` covers the prompts, the permissions, the agent descriptions and the generated files. `check_pi_agents.py` covers the pi layout. `check_orchestrator_shell.py` covers the orchestrator's shell rules.
-
-`python3 dev-agent/tests/check_pi_agents.py` checks the pi layout that pi-subagents and pi-permission-system depend on: tools allowlists, no nested delegation, and the policy split.
+Run these after changes under `dev-agent/` (prompts, permissions, config, skills, `render-agents.py`), not after every edit. `check_contract.py` covers the prompts, the permissions, the agent descriptions and the generated files. `check_orchestrator_shell.py` covers the orchestrator's shell rules.
 
 `python3 dev-agent/tests/check_orchestrator_shell.py` simulates the opencode rules of
 `orchestrator` against the expectations in the script: which shell commands and

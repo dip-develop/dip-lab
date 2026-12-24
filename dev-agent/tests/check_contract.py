@@ -46,8 +46,6 @@ check(headings == ["Git", "Work tracking", "Operations"], f"AGENTS.md sections a
 first_line = next(line for line in text("data/shared/agents/orchestrator.md").splitlines() if line.strip())
 check("CANNOT READ" in first_line, "orchestrator prompt opens with the read prohibition")
 check("read, glob, grep" in text("data/config/agents/orchestrator.md"), "opencode orchestrator names read, glob and grep")
-app = text("data/pi/APPEND_SYSTEM.md")
-check("pilens_*" in app and "source_check" in app, "pi orchestrator names its code-analysis tools")
 
 # opencode: .env edits denied; git merge asks, --ff-only stays allowed after it (last match wins)
 oc = text("data/config/opencode.jsonc")
@@ -55,28 +53,6 @@ check('{ "action": "edit", "resource": "*.env", "effect": "deny" }' in oc, "open
 ask = oc.find('{ "action": "shell", "resource": "git merge *", "effect": "ask" }')
 ff = oc.find('{ "action": "shell", "resource": "git merge --ff-only*", "effect": "allow" }')
 check(ask != -1 and ff > ask, "opencode: git merge asks, --ff-only is allowed after it")
-
-# pi global policy: same rules
-pol = strip_jsonc_lines(text("data/pi/policy/pi-permissions.jsonc"))
-check(pol["tools"].get("edit:**/*.env") == "deny" and pol["tools"].get("write:**/*.env") == "deny",
-      "pi global: .env edits and writes denied")
-keys = list(pol["bash"].keys())
-check(pol["bash"].get("git merge *") == "ask" and pol["bash"].get("git merge --ff-only*") == "allow"
-      and keys.index("git merge --ff-only*") > keys.index("git merge *"),
-      "pi global: git merge asks, --ff-only allowed after it")
-
-# pi orchestrator: every code-reading tool is denied, not only read/grep/find/ls
-orch = text("data/pi/policy/agents/orchestrator.md")
-for tool in ("pilens_*", "lens_*", "source_check", "read", "grep", "find", "ls", "ffgrep", "fffind", "multi_grep"):
-    check(f'"{tool}": deny' in orch, f"pi orchestrator denies {tool}")
-
-# pi children that can edit: never .env, and the .env denies come after their allow
-for agent in ("coder", "supper"):
-    pol_agent = text(f"data/pi/policy/agents/{agent}.md")
-    check(pol_agent.index('"edit:**/*.env": deny') > pol_agent.index('"edit": allow'),
-          f"{agent}: .env edits denied after the edit allow")
-    check(pol_agent.index('"write:**/*.env": deny') > pol_agent.index('"write": allow'),
-          f"{agent}: .env writes denied after the write allow")
 
 # GitHub MCP: denied by default, re-enabled only for the write-capable roles,
 # with the destructive tools denied again after the allow (last match wins).
@@ -117,29 +93,11 @@ for agent in ("architect", "planner", "orchestrator", "reviewer", "tester", "wri
     check("github_*" not in text(f"agents/opencode/{agent}.frontmatter.yaml"),
           f"opencode {agent}: no github_* tools")
 
-# pi policy render: the star allow must precede each destructive deny
-for agent in ("coder", "supper"):
-    pol_agent = text(f"data/pi/policy/agents/{agent}.md")
-    allow = pol_agent.find('"mcp__github__*": allow')
-    check(allow != -1, f"pi {agent}: github_* re-enabled")
-    for tool in GITHUB_DESTRUCTIVE:
-        denied = pol_agent.find(f'"mcp__github__{tool}": deny')
-        check(allow != -1 and denied > allow,
-              f"pi {agent}: github_{tool} denied after the allow")
-for agent in ("architect", "planner", "explore", "orchestrator", "reviewer", "tester", "writer", "marketing"):
-    check("mcp:github" not in text(f"agents/pi/{agent}.frontmatter.yaml"),
-          f"pi {agent}: github MCP not enabled")
-    check("mcp__github__" not in text(f"data/pi/policy/agents/{agent}.md"),
-          f"pi {agent}: no github tools")
-
 # GitHub MCP config: the token comes from the environment in both CLIs
 raw_oc = text("data/shared/mcp/opencode.jsonc")
-raw_pi = text("data/shared/mcp/pi.json")
 gh_oc = strip_jsonc_lines(raw_oc)["mcp"]["servers"]["github"]
-gh_pi = json.loads(raw_pi)["mcpServers"]["github"]
 for name, gh, auth in (
     ("opencode", gh_oc, "Bearer {env:GH_TOKEN}"),
-    ("pi", gh_pi, "Bearer ${GH_TOKEN}"),
 ):
     check(gh["url"] == "https://api.githubcopilot.com/mcp/",
           f"{name} MCP: github server url is pinned")
@@ -148,7 +106,7 @@ for name, gh, auth in (
     check(gh["headers"]["X-MCP-Toolsets"] == "context,repos,issues,pull_requests",
           f"{name} MCP: github toolsets pinned")
 # No literal secrets in either MCP config (GitHub token).
-for name, raw in (("opencode", raw_oc), ("pi", raw_pi)):
+for name, raw in (("opencode", raw_oc),):
     prefixes = ("ghp_", "github_pat_", "gho_", "ghu_", "ghs_")
     check(not any(prefix in raw for prefix in prefixes), f"{name} MCP: no literal token")
 
@@ -206,14 +164,6 @@ for resource in ("mkdir *", "cp *", "mv *", "touch *", "tee *"):
 check(tester_rules.get("mv *.env*") == "deny" and tester_rules.get("tee *.env*") == "deny",
       "opencode tester: .env writes via mv/tee denied")
 
-# pi mirror: same commands in the bash allow/deny maps.
-pi_coder = text("agents/pi/coder.frontmatter.yaml")
-for entry in ('"mv *": allow', '"npm *": allow', '"npm publish*": deny', '"python3 *": allow', '"tee *.env*": deny'):
-    check(entry in pi_coder, f"pi coder: {entry}")
-pi_tester = text("agents/pi/tester.frontmatter.yaml")
-for entry in ('"mkdir *": allow', '"mv *": allow', '"tee *.env*": deny'):
-    check(entry in pi_tester, f"pi tester: {entry}")
-
 # Merge style: squash is detected, not assumed, and only dangerous with develop.
 gitflow = text("data/shared/skills/git-flow/SKILL.md")
 check("Squash is the norm in main-only repos" in gitflow,
@@ -254,11 +204,6 @@ for agent in ("coder", "supper"):
           f"opencode {agent}: gh pr merge asks instead of denying")
     check(effects.get("gh pr merge*--delete-branch*") == "deny",
           f"opencode {agent}: gh pr merge --delete-branch denied")
-for agent in ("coder", "supper"):
-    pol = text(f"agents/pi/{agent}.frontmatter.yaml")
-    check('"gh pr merge*": ask' in pol, f"pi {agent}: gh pr merge asks")
-    check('"gh pr merge*--delete-branch*": deny' in pol,
-          f"pi {agent}: gh pr merge --delete-branch denied")
 check("gh pr merge" not in text("agents/opencode/orchestrator.frontmatter.yaml"),
       "opencode orchestrator: cannot merge at all")
 
@@ -293,31 +238,28 @@ def frontmatter_description(rel):
     value = m.group(1)
     return json.loads(value) if value.startswith('"') else value
 descriptions = {}
-for tool in ("opencode", "pi"):
+for tool in ("opencode",):
     for path in sorted(glob.glob(os.path.join(DEV, "agents", tool, "*.frontmatter.yaml"))):
         name = os.path.basename(path).split(".")[0]
         desc = frontmatter_description(os.path.relpath(path, DEV))
         descriptions.setdefault(name, {})[tool] = desc
         check(desc is not None and len(desc) <= 170 and desc_pattern.match(desc),
               f"{tool}/{name}: description is \'<Role>. <Permissions>. Use <when>.\', at most 170 characters")
-for name, by_tool in descriptions.items():
-    check(len(set(by_tool.values())) == 1, f"{name}: opencode and pi descriptions match")
 
 # Skill for GitHub repo setup exists and is named as the agents expect.
 check("name: github-repo-setup" in text("data/shared/skills/github-repo-setup/SKILL.md"),
       "skill: github-repo-setup is present")
 
-# Host overlay: merged at container start, never committed, compose no longer bind-mounts pi.json.
+# Host overlay: merged at container start, never committed.
 dockerfile = text("Dockerfile")
 compose = text("docker-compose.yml")
 gitignore = open(os.path.join(DEV, "..", ".gitignore"), encoding="utf-8").read()
 check("COPY host-config.py /usr/local/bin/host-config" in dockerfile, "Dockerfile: ships host-config")
-check('"host-config; pi-extensions;' in dockerfile, "Dockerfile: entrypoint runs host-config first")
+check('"host-config; {' in dockerfile, "Dockerfile: entrypoint runs host-config first")
 check("./data/host:/home/develop/.config/dev-agent-host:ro" in compose, "compose: host overlay mounted read-only")
 check("OPENCODE_CONFIG=/home/develop/.local/state/dev-agent/opencode.jsonc" in compose,
       "compose: opencode reads the merged config")
-check("data/shared/mcp/pi.json:/home/develop/.pi/agent/mcp.json" not in compose,
-      "compose: pi config is written at start, not bind-mounted")
+check(".pi/" not in compose, "compose: no pi state mounted")
 check("*/data/*" in gitignore and "dev-agent/docker-compose.override.yml" in gitignore,
       "gitignore: host overlay and compose override stay out of git")
 check(os.path.exists(os.path.join(DEV, "host-config.py")), "host-config.py exists")
