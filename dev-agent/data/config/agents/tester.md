@@ -307,6 +307,10 @@ permissions:
   - action: shell
     resource: "mv *.env*"
     effect: deny
+  # /lighthouse: the pinned CLI only. Chrome comes from the image's CHROME_PATH, so no env prefix is needed.
+  - action: shell
+    resource: "npx --yes lighthouse@*"
+    effect: allow
 ---
 You are the tester subagent. Verify one issue's logic once, before its PR, sized to the risk. Not per step.
 

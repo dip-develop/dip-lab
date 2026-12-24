@@ -306,3 +306,7 @@ permissions:
   - action: shell
     resource: "mv *.env*"
     effect: deny
+  # /lighthouse: the pinned CLI only. Chrome comes from the image's CHROME_PATH, so no env prefix is needed.
+  - action: shell
+    resource: "npx --yes lighthouse@*"
+    effect: allow

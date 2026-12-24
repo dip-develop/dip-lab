@@ -301,6 +301,49 @@ check("opencode service set password \"$OPENCODE_PASSWORD\"" in service_script
       "opencode-service: sets password, starts the service, closes stdin")
 check("exec opencode serve" not in dockerfile, "Dockerfile: standalone serve is no longer the main process")
 
+# GitHub tracking automation: the helper script, its commands, and the permissions behind them.
+import fnmatch
+GH_TRACK = "data/shared/bin/gh-track.sh"
+gh_track_path = os.path.join(DEV, GH_TRACK)
+check(os.path.exists(gh_track_path) and os.access(gh_track_path, os.X_OK), "gh-track.sh is present and executable")
+gh_track = text(GH_TRACK)
+check(gh_track.startswith("#!/bin/sh") and "set -eu" in gh_track, "gh-track.sh: POSIX shell with strict mode")
+for sub in ("milestones", "set-milestone", "board-add", "status", "board"):
+    check(f"    {sub})" in gh_track, f"gh-track.sh: has the {sub} subcommand")
+check(re.search(r"(?<![-\w])jq\b", re.sub(r"(?m)^#.*$", "", gh_track)) is None, "gh-track.sh: no standalone jq (the image has none)")
+for name in ("issue-start", "board-sync", "milestone-status", "lighthouse"):
+    check(os.path.exists(os.path.join(DEV, f"data/shared/commands/{name}.md")), f"command: /{name} exists")
+check("CHROME_PATH=" not in text("data/shared/commands/lighthouse.md"),
+      "lighthouse: no env prefix (CHROME_PATH comes from the image)")
+check("ENV CHROME_PATH=/usr/bin/chromium" in dockerfile, "Dockerfile: CHROME_PATH set for Lighthouse")
+check("gh-track.sh" in text("data/shared/commands/issue-new.md") and "milestones" in text("data/shared/commands/issue-new.md"),
+      "issue-new: asks for a milestone via the helper")
+
+def effective_shell(agent, command):
+    """Last matching shell rule wins; with no match the default is ask."""
+    effect = "ask"
+    for resource, eff in rules_for(agent):
+        if fnmatch.fnmatchcase(command, resource):
+            effect = eff
+    return effect
+
+cases = [
+    ("coder", "gh api repos/dip-develop/dip-lab/milestones -X POST", "allow"),
+    ("coder", "gh api repos/dip-develop/dip-lab/milestones -f title=v1", "allow"),
+    ("coder", "gh api repos/dip-develop/dip-lab/milestones/3 -X PATCH", "deny"),
+    ("coder", "gh api repos/dip-develop/dip-lab/milestones/3 --method DELETE", "deny"),
+    ("coder", "gh api repos/dip-develop/dip-lab/milestones/3 -X PUT", "deny"),
+    ("coder", "gh api repos/dip-develop/dip-lab/issues -X POST", "ask"),
+    ("coder", "gh label create type:feature", "allow"),
+    ("coder", "/home/develop/.agents/bin/gh-track.sh board-add 5", "allow"),
+    ("coder", "gh pr merge 5", "ask"),
+    ("tester", "npx --yes lighthouse@12.2.1 https://dipdev.de/", "allow"),
+    ("tester", "CHROME_PATH=/usr/bin/chromium npx --yes lighthouse@12.2.1 https://dipdev.de/", "ask"),
+]
+for agent, command, expected in cases:
+    got = effective_shell(agent, command)
+    check(got == expected, f"permissions: {agent}: '{command[:70]}' is {expected} (got {got})")
+
 passed = sum(results)
 print(f"{passed}/{len(results)} checks passed" if all(results)
       else f"{passed}/{len(results)} checks passed, {len(results) - passed} failed")
