@@ -22,6 +22,18 @@ permissions:
   - action: shell
     resource: "pwd"
     effect: allow
+  # cd and echo: read-only helpers that compound lookups chain with && (e.g.
+  # "cd <repo> && git status"). Without them every such chain is denied,
+  # because the shell * deny above matches the cd and echo fragments.
+  - action: shell
+    resource: "cd"
+    effect: allow
+  - action: shell
+    resource: "cd *"
+    effect: allow
+  - action: shell
+    resource: "echo *"
+    effect: allow
   - action: shell
     resource: "date*"
     effect: allow
