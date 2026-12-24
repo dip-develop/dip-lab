@@ -40,12 +40,16 @@ def strip_jsonc_lines(raw):
 
 # AGENTS.md: only the sections the permission layer cannot express
 headings = re.findall(r"(?m)^## (.+)$", text("data/shared/AGENTS.md"))
-check(headings == ["Git", "Work tracking", "Operations"], f"AGENTS.md sections are Git, Work tracking, Operations (found {headings})")
+check(headings == ["Git", "Work tracking"], f"AGENTS.md sections are Git and Work tracking (found {headings})")
 
 # Orchestrator prompt: the read prohibition comes first, with the tools that are really denied
-first_line = next(line for line in text("data/shared/agents/orchestrator.md").splitlines() if line.strip())
-check("CANNOT READ" in first_line, "orchestrator prompt opens with the read prohibition")
-check("read, glob, grep" in text("data/config/agents/orchestrator.md"), "opencode orchestrator names read, glob and grep")
+# The read prohibition is enforced by permissions (see abaf23c): the orchestrator denies read, glob and grep.
+orch_fm = text("agents/opencode/orchestrator.frontmatter.yaml")
+for tool in ("read", "glob", "grep"):
+    check(re.search(r'- action: "' + tool + r'"\s*\n\s*resource: "\*"\s*\n\s*effect: deny', orch_fm) is not None,
+          f"opencode orchestrator: {tool} denied in its permissions")
+check("no read, glob or grep access" in text("data/config/agents/orchestrator.md"),
+      "opencode orchestrator: the generated prompt states it has no read access")
 
 # opencode: .env edits denied; git merge asks, --ff-only stays allowed after it (last match wins)
 oc = text("data/config/opencode.jsonc")
