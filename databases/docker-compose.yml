@@ -1,8 +1,9 @@
 services:
   postgres:
-    # Pinned: floating pg16 tag pulled pgvector 1.0.0, which Immich v3.4.3
-    # rejects (supports >=0.5 <1). Keep pgvector 0.x here.
-    image: pgvector/pgvector:0.8.0-pg16
+    # Pinned to the pgvector version already installed in the database (0.8.6).
+    # Immich v3.4.3 accepts >=0.5 <1, but refuses an image older than the
+    # installed extension. Do not use the floating pg16 tag (ships 1.0.0).
+    image: pgvector/pgvector:0.8.6-pg16
     container_name: postgres
     restart: always
     env_file:
