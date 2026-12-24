@@ -150,6 +150,20 @@ available in both the TUI and the web UI:
   one at a time with the operator's explicit confirmation.
 - `/backmerge-check` - report `develop..origin/main` drift per repo and
   propose back-merge PRs; read-only, it never creates a branch or PR.
+- `/issue-new` - file one deliverable issue. The operator picks the milestone
+  each time, and the issue is added to the Projects board.
+- `/issue-start` - mark an issue `In progress` on the board and check that it
+  has a milestone before work starts.
+- `/board-sync` - compare open issues and PRs with the board, show the Status
+  changes it would make, and apply them only after approval.
+- `/milestone-status` - read-only progress per milestone: open and closed issues,
+  due date, and issues missing from the board.
+- `/lighthouse [url]` - Lighthouse mobile performance audit (delegates to the
+  `tester` subagent; default URL https://dipdev.de/).
+
+GitHub milestones and board Status go through `/home/develop/.agents/bin/gh-track.sh`
+(in `data/shared/bin/`, shared with the agents through `~/.agents`). Its
+subcommands are `milestones`, `set-milestone`, `board-add`, `status` and `board`.
 
 Each command is a markdown file whose frontmatter defines at least
 `description`, with optional `agent`, `subagent`, and `model` fields

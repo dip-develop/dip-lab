@@ -62,6 +62,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Chromium is installed in the base apt block, but flutter doctor and the
 # web tooling look for `google-chrome` unless pointed at the binary.
 ENV CHROME_EXECUTABLE=/usr/bin/chromium
+# Lighthouse (npx lighthouse) reads CHROME_PATH; set it once here so no command needs an env prefix.
+ENV CHROME_PATH=/usr/bin/chromium
 
 # GitHub CLI (gh) - required for PR/issue operations from inside the container.
 RUN curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \

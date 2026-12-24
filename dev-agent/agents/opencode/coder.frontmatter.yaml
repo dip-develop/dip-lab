@@ -598,3 +598,34 @@ permissions:
   - action: shell
     resource: "gh release create*"
     effect: ask
+  # GitHub tracking (gh-track.sh, /issue-new, /issue-start): the helper script, creating labels,
+  # and creating milestones, which the operator approves in the conversation before each one.
+  # Editing or deleting a milestone is not part of that approval, so the deny lines below come
+  # after the allow (last match wins).
+  - action: shell
+    resource: "/home/develop/.agents/bin/gh-track.sh*"
+    effect: allow
+  - action: shell
+    resource: "gh label create*"
+    effect: allow
+  - action: shell
+    resource: "gh api*milestones*"
+    effect: allow
+  - action: shell
+    resource: "gh api*milestones*-X PUT*"
+    effect: deny
+  - action: shell
+    resource: "gh api*milestones*--method PUT*"
+    effect: deny
+  - action: shell
+    resource: "gh api*milestones*-X PATCH*"
+    effect: deny
+  - action: shell
+    resource: "gh api*milestones*--method PATCH*"
+    effect: deny
+  - action: shell
+    resource: "gh api*milestones*-X DELETE*"
+    effect: deny
+  - action: shell
+    resource: "gh api*milestones*--method DELETE*"
+    effect: deny
