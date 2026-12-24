@@ -21,12 +21,15 @@ services:
       - PAPERLESS_TIKA_ENDPOINT=http://docs-tika:9998
       - PAPERLESS_OCR_MEMORY_LIMIT=2000
       - PAPERLESS_TASK_WORKERS=2
+      # Logs on local disk, NOT under the object-storage data mount:
+      # a broken FUSE mount must not kill celery via its log handler.
+      - PAPERLESS_LOGGING_DIR=/usr/src/paperless/log
     volumes:
       # - ./data/docs/data:/usr/src/paperless/data
       - ./data/docs/export:/usr/src/paperless/export
       - ./data/docs/consume:/usr/src/paperless/consume
       - ./data/docs/media:/usr/src/paperless/media
-      - ./data/docs/log:/usr/src/paperless/data/log
+      - ./data/docs/log:/usr/src/paperless/log
       # Object Storage - large documents (uncomment to enable)
       - /mnt/object-storage/data/docs:/usr/src/paperless/data
     ports:
@@ -37,7 +40,7 @@ services:
     security_opt:
       - no-new-privileges:true
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health/"]
+      test: ["CMD", "curl", "-f", "http://localhost:8000/accounts/login/"]
       interval: 30s
       timeout: 10s
       retries: 3
