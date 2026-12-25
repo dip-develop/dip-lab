@@ -24,6 +24,7 @@ services:
     networks:
       - internal
       - web
+      - database
     healthcheck:
       test: ["CMD-SHELL", "curl -fsSk https://127.0.0.1:443/healthz/live || curl -fsS http://127.0.0.1:8080/healthz/live"]
       interval: 1m
@@ -49,4 +50,7 @@ networks:
   internal:
     external: true
   web:
+    external: true
+  # Postgres (service name `postgres`) for the Stalwart data store. See README.
+  database:
     external: true
