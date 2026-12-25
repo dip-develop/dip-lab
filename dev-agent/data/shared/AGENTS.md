@@ -17,3 +17,27 @@ Read in every session. Procedures live in skills: load the named skill before th
 - PR body: what, why, `Refs #<n>`. Add a test line only when tests ran.
 - Milestone: the operator picks it for each new issue; never guess one. Board Status is set only through `/home/develop/.agents/bin/gh-track.sh` (or `/issue-start`), never by hand.
 - Repo setup (labels, templates, board) uses the `github-repo-setup` skill, proposed to the operator first.
+
+## Installed tools and paths
+
+Use the tools below as they are installed. Do not search for them (`which`, `whereis`, `find /`), do not install a second copy, and do not wrap them in your own env prefixes.
+
+| Tool | Path or command | Notes |
+|---|---|---|
+| Chromium | `/usr/bin/chromium` | `CHROME_EXECUTABLE` and `CHROME_PATH` are already set to it. Do not pass `CHROME_BIN`. |
+| Dart SDK | `/opt/dart-sdk/bin/dart` | On PATH. |
+| Flutter | `/home/develop/flutter/bin/flutter` | On PATH. Uses its own bundled SDK. |
+| Serverpod CLI | `serverpod`, `serverpod_mcp` | `/home/develop/.pub-cache/bin`, pinned version. |
+| Jaspr CLI | `jaspr` | `/home/develop/.pub-cache/bin`. |
+| skills CLI | `skills` | `/home/develop/.pub-cache/bin`. Run `skills get <pkg>` inside a project. |
+| Tailwind CSS | `/opt/tailwindcss/tailwindcss` | Standalone binary. |
+| GitHub CLI | `/usr/bin/gh` | Use `gh` for issues, PRs and reviews. Board Status goes only through `gh-track.sh`. |
+| Git | `/usr/bin/git` | |
+| Node, npm, npx | `/usr/bin/node`, `/usr/bin/npm`, `/usr/bin/npx` | From NodeSource. Never `apt install npm`: it removes nodejs. |
+| Bun | `/home/develop/.bun/bin/bun` | |
+| Python 3 | `/usr/bin/python3` | With `python3-yaml`. |
+| Database clients | `psql`, `mysql`, `mariadb`, `redis-cli` | Symlinks to the `db-safe` wrapper in `/home/develop/.local/bin`. Test databases only. |
+| Issue board | `/home/develop/.agents/bin/gh-track.sh` | The only way to set board Status. |
+| Lighthouse | `npx lighthouse` | Reads `CHROME_PATH`. |
+
+If a tool you need is missing, say so to the operator. Do not install it yourself.
