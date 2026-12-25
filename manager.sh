@@ -192,8 +192,9 @@ fix_permissions() {
     fi
     da_uid=${da_uid:-1000}
     da_gid=${da_gid:-1000}
-    mkdir -p "$SCRIPT_DIR/dev-agent/data/projects" "$SCRIPT_DIR/dev-agent/data/config"
-    chown -R "$da_uid:$da_gid" "$SCRIPT_DIR/dev-agent/data/projects" "$SCRIPT_DIR/dev-agent/data/config" 2>/dev/null || true
+    # The container writes task files and service.json into home/.config/opencode.
+    mkdir -p "$SCRIPT_DIR/dev-agent/data/projects" "$SCRIPT_DIR/dev-agent/home/.config/opencode"
+    chown -R "$da_uid:$da_gid" "$SCRIPT_DIR/dev-agent/data/projects" "$SCRIPT_DIR/dev-agent/home/.config/opencode" 2>/dev/null || true
 
     # email (stalwart image) runs as uid/gid 2000
     mkdir -p "$SCRIPT_DIR/email/data/etc" "$SCRIPT_DIR/email/data/data"
@@ -405,6 +406,7 @@ update_all() {
             log info "$s: up -d (blocking)"
             (cd "$SCRIPT_DIR/$s" && docker compose up -d) || log warn "$s: up -d failed"
             wait_for_ready "$s" 180 || log warn "$s: not ready within timeout"
+            [ "$s" = "databases" ] && ensure_stalwart_db
         done
         for s in "${boot_mid[@]}"; do
             log info "$s: up -d (blocking)"
@@ -456,6 +458,23 @@ update_all() {
     return 0
 }
 
+# ── Stalwart (email) database ────────────────────────────────────────────────
+# Creates the Postgres role and database for email. Runs only when email is
+# enabled and STALWART_DB_PASSWORD is set in databases/.env. Idempotent.
+ensure_stalwart_db() {
+    is_disabled email && return 0
+    local script="$SCRIPT_DIR/databases/create-stalwart-db.sh"
+    [ -f "$script" ] || return 0
+    local pw
+    pw=$(grep -E '^STALWART_DB_PASSWORD=' "$SCRIPT_DIR/databases/.env" 2>/dev/null | cut -d= -f2- | tr -d '[:space:]')
+    if [ -z "$pw" ]; then
+        log warn "email: STALWART_DB_PASSWORD is empty in databases/.env, skipping the Stalwart database"
+        return 0
+    fi
+    log info "email: ensuring the Stalwart database..."
+    bash "$script" || log warn "email: create-stalwart-db.sh failed (is postgres running?)"
+}
+
 # ── Start all (databases → proxy → rest in parallel) ────────────────────────
 start_all() {
     if [ "$DRY_RUN" = true ]; then
@@ -471,6 +490,7 @@ start_all() {
         log info "databases: starting..."
         (cd "$SCRIPT_DIR/databases" && docker compose up -d)
         wait_for_ready "databases"
+        ensure_stalwart_db
     fi
 
     # 2. proxy (wait for it)
@@ -594,6 +614,23 @@ backup_cmd() {
     local backup_file="$backup_dir/diplab-backup-$date_str.tar.gz"
 
     log info "Creating backup: $backup_file"
+
+    # Logical dump of Postgres (email lives there now). A raw copy of a running
+    # database may not restore cleanly, so the dump is written next to the archive.
+    if docker ps --format '{{.Names}}' 2>/dev/null | grep -qx postgres; then
+        local pg_user dump
+        pg_user=$(grep -E '^POSTGRES_USER=' "$SCRIPT_DIR/databases/.env" 2>/dev/null | cut -d= -f2- | tr -d '[:space:]')
+        dump="$backup_dir/postgres-dumpall-$date_str.sql.gz"
+        if docker exec postgres pg_dumpall -U "${pg_user:-app}" | gzip > "$dump"; then
+            chmod 600 "$dump"   # contains role password hashes
+            log ok "Postgres dump: $dump"
+        else
+            log warn "Postgres dump failed"
+        fi
+    else
+        log warn "postgres is not running: this backup has no logical dump"
+    fi
+
     local dirs=()
     for svc in "${SERVICES_ALL[@]}"; do
         [ -d "$SCRIPT_DIR/$svc/data" ] && dirs+=("$svc/data")
