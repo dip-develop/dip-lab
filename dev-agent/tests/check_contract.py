@@ -38,9 +38,12 @@ def strip_jsonc_lines(raw):
     return json.loads(re.sub(r"(?m)^\s*//.*$", "", raw))
 
 
-# AGENTS.md: only the sections the permission layer cannot express
+# AGENTS.md: only the sections the permission layer cannot express. "Installed tools and paths"
+# is there because agents otherwise search for CLIs (which, find /) and re-check gh auth; it
+# documents where things are, it grants nothing.
 headings = re.findall(r"(?m)^## (.+)$", text("data/shared/AGENTS.md"))
-check(headings == ["Git", "Work tracking"], f"AGENTS.md sections are Git and Work tracking (found {headings})")
+check(headings == ["Git", "Work tracking", "Installed tools and paths"],
+      f"AGENTS.md sections are Git, Work tracking and Installed tools and paths (found {headings})")
 
 # Orchestrator prompt: the read prohibition comes first, with the tools that are really denied
 # The read prohibition is enforced by permissions (see abaf23c): the orchestrator denies read, glob and grep.
@@ -323,13 +326,50 @@ check("ENV CHROME_PATH=/usr/bin/chromium" in dockerfile, "Dockerfile: CHROME_PAT
 check("gh-track.sh" in text("data/shared/commands/issue-new.md") and "milestones" in text("data/shared/commands/issue-new.md"),
       "issue-new: asks for a milestone via the helper")
 
-def effective_shell(agent, command):
+def split_fragments(command):
+    """Split a shell line into fragments at && || ; | (outside quotes). opencode checks each one."""
+    fragments, current, quote = [], "", None
+    i = 0
+    while i < len(command):
+        c = command[i]
+        if quote:
+            current += c
+            if c == quote:
+                quote = None
+        elif c in "'\"":
+            quote = c
+            current += c
+        elif command.startswith("&&", i) or command.startswith("||", i):
+            fragments.append(current.strip())
+            current = ""
+            i += 1
+        elif c in ";|":
+            fragments.append(current.strip())
+            current = ""
+        else:
+            current += c
+        i += 1
+    fragments.append(current.strip())
+    return [f for f in fragments if f]
+
+
+def effective_fragment(agent, fragment):
     """Last matching shell rule wins; with no match the default is ask."""
     effect = "ask"
     for resource, eff in rules_for(agent):
-        if fnmatch.fnmatchcase(command, resource):
+        if fnmatch.fnmatchcase(fragment, resource):
             effect = eff
     return effect
+
+
+def effective_shell(agent, command):
+    """Each fragment is decided on its own: any deny wins, then any ask, else allow."""
+    effects = [effective_fragment(agent, f) for f in split_fragments(command)] or ["ask"]
+    if "deny" in effects:
+        return "deny"
+    if "ask" in effects:
+        return "ask"
+    return "allow"
 
 cases = [
     ("coder", "gh api repos/dip-develop/dip-lab/milestones -X POST", "allow"),
@@ -343,10 +383,60 @@ cases = [
     ("coder", "gh pr merge 5", "ask"),
     ("tester", "npx --yes lighthouse@12.2.1 https://dipdev.de/", "allow"),
     ("tester", "CHROME_PATH=/usr/bin/chromium npx --yes lighthouse@12.2.1 https://dipdev.de/", "ask"),
+    # Merges: --delete-branch is denied for every agent, a plain merge asks (a subagent cannot answer that).
+    ("coder", "gh pr merge 8 --squash --delete-branch -R dip-develop/animon", "deny"),
+    ("coder", "gh pr merge 8 --squash -R dip-develop/animon", "ask"),
+    # Compound read-only lookups: every fragment must be allowed (explore: cd and echo were missing).
+    ("explore", "ls -la /home/develop/projects/animon && cd /home/develop/projects/animon && git status 2>&1 | head -5 && git log --oneline -5 2>&1 | head -6", "allow"),
+    ("explore", "echo --- && ls -la /home/develop/projects/animon", "allow"),
+    ("explore", "git status && rm -rf build", "deny"),
+    # Dart runs from the repo are allowed for coder; a leading env assignment is not, so it asks.
+    ("coder", "dart run tool/fold_probe.dart http://localhost:8199", "allow"),
+    ("coder", "CHROME_BIN=/usr/bin/chromium dart run tool/fold_probe.dart http://localhost:8199", "ask"),
+    # Screenshot helper: the only browser route for coder and tester.
+    ("coder", "/home/develop/.agents/bin/web-shot.sh http://localhost:8199 desktop home", "allow"),
+    ("tester", "/home/develop/.agents/bin/web-shot.sh http://localhost:8199 mobile home", "allow"),
+    ("tester", "chromium --headless=new http://localhost/", "ask"),
 ]
 for agent, command, expected in cases:
     got = effective_shell(agent, command)
     check(got == expected, f"permissions: {agent}: '{command[:70]}' is {expected} (got {got})")
+
+# Subagents cannot answer an ask prompt: an ask there is a refusal in practice. Every ask other
+# than the catch-all in a subagent must be listed here with the reason it is kept. A new one fails
+# this check until someone decides it (allow it, deny it, or add it here).
+SUBAGENT_ASKS_KNOWN = {
+    # destructive or irreversible: kept as ask for the primary coder; a subagent is refused
+    ("coder", r) for r in (
+        "rm *..*", "rm /*", "rm -r /*", "rm -rf /*",
+        "git reset*--hard*", "git -C * reset*--hard*",
+        "git clean*-f*", "git -C * clean*-f*",
+        "git gc*--aggressive*", "git -C * gc*--aggressive*",
+        "git config --global*", "git -C * config --global*",
+        "git remote remove*", "git remote rm*", "git remote set-url*",
+        "gh pr merge*", "gh api*-X POST*", "gh api*--method POST*", "gh release create*",
+    )
+}
+for agent in sorted(glob.glob(os.path.join(DEV, "agents/opencode/*.frontmatter.yaml"))):
+    name = os.path.basename(agent).split(".")[0]
+    if not re.search(r"(?m)^mode: subagent", open(agent, encoding="utf-8").read()):
+        continue
+    for resource, effect in rules_for(name):
+        if effect == "ask" and resource != "*":
+            check((name, resource) in SUBAGENT_ASKS_KNOWN,
+                  f"subagent {name}: ask on '{resource}' is listed in SUBAGENT_ASKS_KNOWN")
+
+# Tool paths in AGENTS.md must name something the image really installs, or the agents will
+# search for it or trust a wrong path. Each absolute path's file name must appear in the Dockerfile
+# or be a file in data/shared (the helpers copied into the image).
+agents_md = text("data/shared/AGENTS.md")
+tools_section = agents_md.split("## Installed tools and paths", 1)[-1]
+dockerfile = text("Dockerfile")
+shared_files = {os.path.basename(p) for p in glob.glob(os.path.join(DEV, "data/shared/**/*"), recursive=True)}
+for path in sorted(set(re.findall(r"`(/[^`\s]+)`", tools_section))):
+    name = os.path.basename(path)
+    check(name in dockerfile or name in shared_files,
+          f"AGENTS.md tool path {path} is installed by the image or shipped in data/shared")
 
 # Browser checks: the screenshot helper, /web-check, the permissions behind them, and Chromium's /dev/shm.
 WEB_SHOT = "data/shared/bin/web-shot.sh"
