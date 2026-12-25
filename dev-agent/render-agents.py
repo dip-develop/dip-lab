@@ -2,15 +2,15 @@
 """Render opencode agent files from one shared prompt body.
 
 Sources (edit these, never the generated files):
-  data/shared/agents/<n>.md             shared prompt body, no frontmatter
+  home/.agents/agents/<n>.md             shared prompt body, no frontmatter
   agents/opencode/<n>.frontmatter.yaml  opencode frontmatter, YAML between the --- lines
 
 Output (generated, committed):
-  data/config/agents/<n>.md             frontmatter + body, one file per agent
+  home/.config/opencode/agents/<n>.md             frontmatter + body, one file per agent
 
 Placeholders in bodies ({{NAME}}) are replaced.
 
-Agents listed in POLICY_AGENTS also get data/shared/agents/_policy.md appended
+Agents listed in POLICY_AGENTS also get home/.agents/agents/_policy.md appended
 to their body: the shared code-style, testing and verification-scope rules.
 One file instead of four copies of the same text.
 
@@ -27,7 +27,7 @@ import sys
 ROOT = os.path.dirname(os.path.abspath(__file__))
 # Agents that get the shared policy block appended to their body.
 POLICY_AGENTS = {"coder", "supper", "tester", "reviewer"}
-POLICY_FILE = "data/shared/agents/_policy.md"
+POLICY_FILE = "home/.agents/agents/_policy.md"
 VARS = {
     "DELEGATE_TOOL": "subagent",
     "FILE_SEARCH": "glob",
@@ -70,10 +70,10 @@ def main():
     for fm_path in sorted(glob.glob(os.path.join(ROOT, "agents/opencode/*.frontmatter.yaml"))):
         name = os.path.basename(fm_path)[: -len(".frontmatter.yaml")]
         frontmatter = read(fm_path)
-        body = fill(read(os.path.join(ROOT, "data/shared/agents", name + ".md")), VARS, name)
+        body = fill(read(os.path.join(ROOT, "home/.agents/agents", name + ".md")), VARS, name)
         if name in POLICY_AGENTS:
             body = body.rstrip("\n") + "\n\n" + read(os.path.join(ROOT, POLICY_FILE)).strip() + "\n"
-        write(f"data/config/agents/{name}.md", "---\n" + frontmatter + "---\n" + body)
+        write(f"home/.config/opencode/agents/{name}.md", "---\n" + frontmatter + "---\n" + body)
 
 
 if __name__ == "__main__":

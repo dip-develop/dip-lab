@@ -1,5 +1,0 @@
-# PC only. Copy to dev-agent/docker-compose.override.yml (gitignored).
-services:
-  dev-agent:
-    extra_hosts:
-      - "host.docker.internal:host-gateway"

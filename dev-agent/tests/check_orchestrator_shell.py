@@ -22,7 +22,7 @@ DEV_AGENT = os.path.dirname(HERE)
 
 
 def load_global_rules():
-    raw = open(os.path.join(DEV_AGENT, "data/config/opencode.jsonc"), encoding="utf-8").read()
+    raw = open(os.path.join(DEV_AGENT, "home/.config/opencode/opencode.jsonc"), encoding="utf-8").read()
     raw = re.sub(r"(?m)^\s*//.*$", "", raw)
     return json.loads(raw)["permissions"]
 

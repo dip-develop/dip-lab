@@ -2,10 +2,9 @@
 *.env
 */*.env
 
-# Data directories (local) - exclude service data, keep dev-agent/config
+# Data directories (local) - exclude service data, keep the dev-agent home mirror
 */data/*
-!dev-agent/data/config/
-!dev-agent/data/shared/
+!dev-agent/home/
 
 # Proxy (sensitive)
 proxy/acme.json
@@ -23,11 +22,10 @@ proxy/certs/
 # OpenCode / dev-agent
 .opencode/
 .env.opencode
-dev-agent/docker-compose.override.yml
-# Per-host state under the tracked config dir: task files, task database, service config
-dev-agent/data/config/tasks/
-dev-agent/data/config/.tasks.db*
-dev-agent/data/config/service.json
+# Runtime state written inside the tracked home mirror: task files, task database, service config
+dev-agent/home/.config/opencode/tasks/
+dev-agent/home/.config/opencode/.tasks.db*
+dev-agent/home/.config/opencode/service.json
 
 # IDE
 .idea/

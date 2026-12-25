@@ -11,7 +11,7 @@ permissions:
     resource: "*"
     effect: deny
   # No MCP and no Code Mode: explicit denies, so no shared or overlay allow
-  # can grant them by accident. Host-only servers are denied by host-config.
+  # can grant them by accident. Only the MCP servers listed in opencode.jsonc exist.
   # GitHub MCP stays off through the shared deny alone.
   - action: "execute"
     resource: "*"

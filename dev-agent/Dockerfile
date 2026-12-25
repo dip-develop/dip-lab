@@ -21,7 +21,7 @@
 # in-image, so containers start offline-ready.
 #
 # Runtime configuration (opencode.jsonc, agents/) is bind-mounted
-# from data/config/ on the host - no rebuild required to tweak agent config.
+# from home/.config/opencode/ on the host - no rebuild required to tweak agent config.
 
 FROM debian:bookworm-slim
 
@@ -175,12 +175,10 @@ RUN mkdir -p /home/develop/.ssh /home/develop/.local/share/opencode \
 RUN mkdir -p /home/develop/.agents \
     && chown -R develop:develop /home/develop/.agents
 
-COPY host-config.py /usr/local/bin/host-config
 COPY tasks-tick.sh /usr/local/bin/tasks-tick
 RUN chmod 755 /usr/local/bin/tasks-tick
 COPY opencode-service.sh /usr/local/bin/opencode-service
 RUN chmod 755 /usr/local/bin/opencode-service
-RUN chmod 755 /usr/local/bin/host-config
 
 USER develop
 WORKDIR /home/develop
@@ -212,7 +210,7 @@ RUN for tool in psql mysql mariadb redis-cli; do \
     done
 
 ENV PATH="/home/develop/.local/bin:${PATH}"
-# Shared helpers (gh-track.sh, web-shot.sh) live in ~/.agents/bin, which is the data/shared mount.
+# Shared helpers (gh-track.sh, web-shot.sh) live in ~/.agents/bin, which is the home/.agents mount.
 ENV PATH="/home/develop/.agents/bin:${PATH}"
 
 # opencode - the first agent CLI in this box, not the only one.
@@ -386,4 +384,4 @@ WORKDIR /home/develop/projects
 # The port binding (0.0.0.0 inside the container) is fine - the
 # host-side restriction happens via the ports: mapping in
 # docker-compose.yml (OPENCODE_PORT, default 4096; bind via OPENCODE_BIND_IP).
-ENTRYPOINT ["/bin/sh", "-c", "host-config; { [ \"$OPENCODE_TASKS_TICK\" = 1 ] && tmux new-session -d -s tasks tasks-tick; }; exec opencode-service"]
+ENTRYPOINT ["/bin/sh", "-c", "{ [ \"$OPENCODE_TASKS_TICK\" = 1 ] && tmux new-session -d -s tasks tasks-tick; }; exec opencode-service"]

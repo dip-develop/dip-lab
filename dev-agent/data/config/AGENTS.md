@@ -1,1 +1,0 @@
-/home/develop/.agents/AGENTS.md

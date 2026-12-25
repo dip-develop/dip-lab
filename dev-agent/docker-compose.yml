@@ -101,11 +101,10 @@ services:
     # (mount your own repo there, or use a per-project docker compose
     # override).
     volumes:
-      - ./data/config:/home/develop/.config/opencode
+      - ./home/.config/opencode:/home/develop/.config/opencode
       - ./data/projects:/home/develop/projects
       # Shared layer: skills (~/.agents/skills), slash-command bodies, global AGENTS.md, MCP defs.
-      - ./data/shared:/home/develop/.agents
-      - ./data/host:/home/develop/.config/dev-agent-host:ro
+      - ./home/.agents:/home/develop/.agents
       # State that must survive container recreation (./manager.sh update):
       # opencode auth (auth.json from /connect) + session history.
       - opencode-data:/home/develop/.local/share/opencode
@@ -129,10 +128,6 @@ services:
       - GIT_COMMITTER_EMAIL=${GIT_COMMITTER_EMAIL:-dev-agent@diplab.local}
       # Built-in websearch (Exa) for marketing/writer agents.
       - OPENCODE_ENABLE_EXA=1
-      # Per-host MCP and provider config, merged at start by host-config from data/shared/mcp
-      # and the host overlay in data/host (see host.example/). opencode.jsonc is still read as usual.
-      - OPENCODE_CONFIG=/home/develop/.local/state/dev-agent/opencode.jsonc
-      - DEV_AGENT_HOST=${DEV_AGENT_HOST:-}
       # The OpenCode service listens on this port inside the container; opencode-service and
       # the healthcheck read it from here, so one variable controls both.
       - OPENCODE_PORT=${OPENCODE_PORT:-4096}

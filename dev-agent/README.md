@@ -65,7 +65,7 @@ kinds of mounts:
 
 | Container path | Backed by | In `./manager.sh backup`? | Holds |
 |---|---|---|---|
-| `~/.config/opencode` | bind `./data/config` (gitignored) | yes | agent config — edit from the host, no rebuild |
+| `~/.config/opencode` | bind `./home/.config/opencode` (tracked) | yes | agent config — edit from the host, no rebuild |
 | `~/projects` | bind `./data/projects` (gitignored) | yes | working repos |
 | `~/.local/share/opencode` | volume `opencode-data` | no | opencode auth (`auth.json` from `/connect`) + session history |
 | `~/.ssh` | volume `ssh` | no | SSH keys / `known_hosts` (`ssh-keygen` once inside) |
@@ -123,17 +123,16 @@ recreation. An interactive `gh auth login` works too, but its
 | `Dockerfile` | Image build (see args above) |
 | `docker-compose.yml` | Service definition, joins the `internal` network |
 | `.env.example` | Template - copy to `.env` and fill in |
-| `setup.sh` | Creates `data/config/agents/` and `data/host/` if missing |
-| `host-config.py` | Runs at container start: merges the shared MCP definitions with the host overlay in `data/host/` into the config opencode reads |
-| `host.example/` | Templates for the per-host overlay (PC: local LLM; VPS: none) and the compose override |
+| `setup.sh` | Creates `home/.config/opencode/agents/` if missing |
+| `sync-to-pc.sh` | Copies the `home/` mirror into a host home (`./sync-to-pc.sh ~ --apply`). Dry run unless `--apply`; never copies tasks, the task database, `service.json`, or `.env`/`auth.json` |
 | `AGENTS.md` | Read by opencode in every session: the git and work-tracking rules, and the cron rule. Role rules live in the agent prompts, procedures in skills. Inlined here because opencode V2 does not load the `instructions` config key. |
-| `data/config/opencode.jsonc` | Global config: default agent, subagent depth, shared permission rules (incl. MCP off by default), MCP servers, LSP. Bind-mounted to `~/.config/opencode` (read-write) |
-| `data/config/agents/` | Per-agent system prompts (bind-mounted read-write so you can edit from the host). Do **not** set `hidden: true` on a subagent - in V2 that removes it from the `subagent` tool catalog, so the orchestrator can no longer launch it |
-| `data/config/commands` (symlink) | Custom slash commands, a symlink into `data/shared/commands` (`/test`, `/review`, `/pr`, `/sync-repos`, `/triage-issues`, `/backmerge-check`) - markdown with frontmatter, bind-mounted to `~/.config/opencode/commands/` (editable without rebuild) |
+| `home/.config/opencode/opencode.jsonc` | Global config: default agent, subagent depth, shared permission rules (incl. MCP off by default), MCP servers, LSP. Bind-mounted to `~/.config/opencode` (read-write) |
+| `home/.config/opencode/agents/` | Per-agent system prompts (bind-mounted read-write so you can edit from the host). Do **not** set `hidden: true` on a subagent - in V2 that removes it from the `subagent` tool catalog, so the orchestrator can no longer launch it |
+| `home/.config/opencode/commands` (symlink) | Custom slash commands, a symlink into `home/.agents/commands` (`/test`, `/review`, `/pr`, `/sync-repos`, `/triage-issues`, `/backmerge-check`) - markdown with frontmatter, bind-mounted to `~/.config/opencode/commands/` (editable without rebuild) |
 
 ## Slash commands
 
-Six custom slash commands ship in `data/config/commands/` and are
+Six custom slash commands ship in `home/.config/opencode/commands/` and are
 available in both the TUI and the web UI:
 
 - `/test` - run the project's test suite in an isolated `dev_test_`
@@ -167,14 +166,14 @@ available in both the TUI and the web UI:
   `tester` subagent; default URL https://dipdev.de/).
 
 GitHub milestones and board Status go through `gh-track.sh`
-(in `data/shared/bin/`, shared with the agents through `~/.agents`). Its
+(in `home/.agents/bin/`, shared with the agents through `~/.agents`). Its
 subcommands are `milestones`, `set-milestone`, `board-add`, `status` and `board`.
 
 Each command is a markdown file whose frontmatter defines at least
 `description`, with optional `agent`, `subagent`, and `model` fields
 (format: see the opencode commands docs); the body
 is the prompt template and `$ARGUMENTS` expands to whatever you type after
-the command. Because the whole `data/config/` tree is bind-mounted to
+the command. Because the whole `home/.config/opencode/` tree is bind-mounted to
 `~/.config/opencode/`, these files can be edited from the host without a
 rebuild - restart the container or reopen the project so opencode picks
 up changes.
@@ -252,7 +251,7 @@ test state, and `DROP DATABASE` it when done.
 - No pushing to `main` or `develop`
 - No reading `*.env`, `*.key`, `*.pem`, SSH keys, or WireGuard configs
 - No editing files outside `/home/develop/projects` (other than the
-  opencode config under `data/config/`, which is rw)
+  opencode config under `home/.config/opencode/`, which is rw)
 - No connecting to a non-`dev_test_` database (enforced at both the
   server side by the test-user grants and at the client side by the
   `db-safe` wrapper)
@@ -319,7 +318,7 @@ lists, per agent, which servers are re-enabled. Check the tool list of a
 session if you change this.
 
 Comment, test and verification policy lives in one place:
-`data/shared/agents/_policy.md`, appended to `coder`, `supper`, `tester` and
+`home/.agents/agents/_policy.md`, appended to `coder`, `supper`, `tester` and
 `reviewer`. It says comments explain why (default: none), tests are for real
 branching and bug fixes only, and verification is sized to the blast radius -
 analyze plus the narrowest test target, not the full suite by default.
@@ -334,7 +333,7 @@ reviewer pass per batch.
 
 The `opencode-tasks` plugin runs recurring tasks (cron markdown files) and one-off tasks, and session loops. The image ships Bun and the plugin's CLI. The container runs no systemd, so the scheduler tick is a plain loop (`tasks-tick`), started only when a host sets `OPENCODE_TASKS_TICK=1`.
 
-- Schedules are per host. Set `OPENCODE_TASKS_TICK=1` on each host that runs schedules. A task file with the same name on two hosts runs twice. Task files (`data/config/tasks/`), the task database and `service.json` stay out of git.
+- Schedules are per host. Set `OPENCODE_TASKS_TICK=1` on each host that runs schedules. A task file with the same name on two hosts runs twice. Task files (`home/.config/opencode/tasks/`), the task database and `service.json` stay out of git.
 - Unattended runs reject permission asks. A task needs its own `allow` rules in its frontmatter, otherwise it fails safely.
 - The container runs OpenCode's shared background service (`opencode-service`). Tasks, the web UI and the Android app all use it, so a task's session shows up in the clients.
 - Both hosts run the tick (`OPENCODE_TASKS_TICK=1`). A task file with the same name on both hosts runs twice, so keep the names different.
@@ -348,18 +347,15 @@ The server listens on `OPENCODE_PORT` (default 4096) inside the container, and o
 - To reach it from the phone, set `OPENCODE_BIND_IP` to the host's VPN address, not a public one, and connect through the VPN. The password is HTTP Basic auth, so do not expose the port over plain HTTP on the internet.
 - QR pairing (`opencode pair`) uses the shared background service, which this container runs. Check it on the first start; the address and password always work.
 
-## Two hosts (home PC and VPS)
+## Layout and copying to a PC
 
-The same repo runs on both hosts. Git carries everything shared: prompts, permissions, skills, MCP definitions and the generated agent files. Each host keeps what differs in places git does not carry:
+`home/` mirrors the home directory of the user who runs opencode. Everything in it is tracked and the same on every host: `home/.agents/` (prompts, skills, commands, helper scripts) and `home/.config/opencode/` (the config, the generated agent files, and the relative links `AGENTS.md` and `commands`). The container mounts these two folders; `Dockerfile`, compose and the container scripts stay outside `home/`, so they are never copied.
 
-- `dev-agent/.env`: secrets (`GH_TOKEN`, passwords), the `DEV_AGENT_HOST` label, ports, UID/GID.
-- `dev-agent/data/host/`: extra MCP servers and a local LLM provider. Templates are in `dev-agent/host.example/`. Only the PC has the local llama-server.
-- Named volumes: provider credentials from `/connect`, SSH keys. These are not shared; each host logs in on its own.
-- `dev-agent/data/projects/`: the working repos, cloned on each host.
+- Copy to a host home: `./sync-to-pc.sh ~` shows what would change; `./sync-to-pc.sh ~ --apply` copies. The relative links survive the copy.
+- Left on each host, not in git: `dev-agent/.env` (secrets, ports, UID/GID), named volumes (provider credentials from `/connect`, SSH keys), `dev-agent/data/projects/` (working repos).
+- Differences between a PC and the VPS are made by hand on each host.
 
-Sync: work on one host, commit, push; on the other host `git pull`. The generated agent files are committed, so a pull is enough and nothing has to be rendered on the VPS. Rebuild with `./manager.sh update dev-agent` only when `Dockerfile`, `host-config.py` or the compose file changed. After editing an overlay file, `./manager.sh restart dev-agent` runs the merge again.
-
-After editing a prompt, run `python3 dev-agent/render-agents.py`, then commit the result. `render-agents.py --check` (run by `check_contract.py`) fails when a generated file is stale.
+Sync: work on one host, commit, push; on the other host `git pull`. The generated agent files are committed, so a pull is enough and nothing has to be rendered. Rebuild with `./manager.sh update dev-agent` when `Dockerfile` or the compose file changed; a change under `home/` needs only a restart.
 
 ## Troubleshooting
 
@@ -397,27 +393,25 @@ it, and weakens the runaway guard.
   `gh pr create --base main`. Pushes to `main` are hard-denied at the
   permission layer, including refspec forms (`HEAD:main`, `:main`
   deletions).
-- The general Git Flow table (`main` + `develop`, back-merges, release trains) lives in the `git-flow` skill (`data/shared/skills/git-flow/`). It describes the *other* repos this container works on, e.g. `gewerber`, which does use `develop`. The skill detects the base per repo with `git ls-remote --heads origin develop`, so it never assumes a table applies here. Run `git branch -a` before assuming one does.
+- The general Git Flow table (`main` + `develop`, back-merges, release trains) lives in the `git-flow` skill (`home/.agents/skills/git-flow/`). It describes the *other* repos this container works on, e.g. `gewerber`, which does use `develop`. The skill detects the base per repo with `git ls-remote --heads origin develop`, so it never assumes a table applies here. Run `git branch -a` before assuming one does.
 - Global policy lives in `AGENTS.md`, not a separate `instructions/` directory:
   opencode V2 accepts the `instructions` key but does not load its entries, so
   files placed there are silently ignored by every agent.
 
 ## Shared agent layer
 
-opencode reads the shared layer, and the tool-specific files stay in `data/config/`:
+opencode reads the shared layer, and the tool-specific files stay in `home/.config/opencode/`:
 
 | Path in repo | Mounted at / used as | Holds |
 |---|---|---|
-| `data/shared/` | `~/.agents` | `skills/`, `commands/`, `agents/` (prompt bodies), `mcp/`, `AGENTS.md` |
-| `data/config/` | `~/.config/opencode` | `opencode.jsonc`, generated `agents/` |
+| `home/.agents/` | `~/.agents` | `skills/`, `commands/`, `agents/` (prompt bodies), `mcp/`, `AGENTS.md` |
+| `home/.config/opencode/` | `~/.config/opencode` | `opencode.jsonc`, generated `agents/` |
 
 Wiring:
 
-- `data/config/AGENTS.md` and `data/config/commands` are symlinks into
-  `data/shared`. They point at `/home/develop/.agents/...`, so they resolve
-  only inside the container.
-- opencode loads extra MCP definitions from `data/shared/mcp/opencode.jsonc`
-  via `OPENCODE_CONFIG`. The objects merge on top of `opencode.jsonc`.
+- `home/.config/opencode/AGENTS.md` and `home/.config/opencode/commands` are relative symlinks
+  (`../../.agents/...`). They resolve in the container and in a host home after `sync-to-pc.sh`.
+- The MCP servers are defined in `home/.config/opencode/opencode.jsonc`, the one config opencode reads.
 - opencode also registers GitHub's hosted MCP server
   (`https://api.githubcopilot.com/mcp/`), authenticated with the `GH_TOKEN`
   already exported into the container (`{env:GH_TOKEN}` in `opencode.jsonc`). The `X-MCP-Toolsets` header limits it
@@ -431,11 +425,11 @@ Wiring:
   call. Without a token the server does not connect.
 Agents are written once and rendered for each tool:
 
-1. Edit the prompt body in `data/shared/agents/<name>.md`. Use the placeholders `{{DELEGATE_TOOL}}`, `{{FILE_SEARCH}}` and `{{ID_NOTE}}` where the tool name matters.
+1. Edit the prompt body in `home/.agents/agents/<name>.md`. Use the placeholders `{{DELEGATE_TOOL}}`, `{{FILE_SEARCH}}` and `{{ID_NOTE}}` where the tool name matters.
 2. Edit the frontmatter in `agents/opencode/<name>.frontmatter.yaml`.
-3. Run `python3 dev-agent/render-agents.py`. It writes `data/config/agents/`. Commit the generated files too. Do not edit them.
+3. Run `python3 dev-agent/render-agents.py`. It writes `home/.config/opencode/agents/`. Commit the generated files too. Do not edit them.
 
-`data/shared/agents/_policy.md` is appended to the bodies of `coder`, `supper`,
+`home/.agents/agents/_policy.md` is appended to the bodies of `coder`, `supper`,
 `tester` and `reviewer` (`POLICY_AGENTS` in `render-agents.py`). It holds the
 shared rules on comments, tests and verification scope - edit that one file
 instead of repeating the text in four bodies.

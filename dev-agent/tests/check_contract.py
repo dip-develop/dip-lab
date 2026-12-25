@@ -41,7 +41,7 @@ def strip_jsonc_lines(raw):
 # AGENTS.md: only the sections the permission layer cannot express. "Installed tools and paths"
 # is there because agents otherwise search for CLIs (which, find /) and re-check gh auth; it
 # documents where things are, it grants nothing.
-headings = re.findall(r"(?m)^## (.+)$", text("data/shared/AGENTS.md"))
+headings = re.findall(r"(?m)^## (.+)$", text("home/.agents/AGENTS.md"))
 check(headings == ["Git", "Work tracking", "Installed tools and paths"],
       f"AGENTS.md sections are Git, Work tracking and Installed tools and paths (found {headings})")
 
@@ -51,11 +51,11 @@ orch_fm = text("agents/opencode/orchestrator.frontmatter.yaml")
 for tool in ("read", "glob", "grep"):
     check(re.search(r'- action: "' + tool + r'"\s*\n\s*resource: "\*"\s*\n\s*effect: deny', orch_fm) is not None,
           f"opencode orchestrator: {tool} denied in its permissions")
-check("no read, glob or grep access" in text("data/config/agents/orchestrator.md"),
+check("no read, glob or grep access" in text("home/.config/opencode/agents/orchestrator.md"),
       "opencode orchestrator: the generated prompt states it has no read access")
 
 # opencode: .env edits denied; git merge asks, --ff-only stays allowed after it (last match wins)
-oc = text("data/config/opencode.jsonc")
+oc = text("home/.config/opencode/opencode.jsonc")
 check('{ "action": "edit", "resource": "*.env", "effect": "deny" }' in oc, "opencode: .env edits denied")
 ask = oc.find('{ "action": "shell", "resource": "git merge *", "effect": "ask" }')
 ff = oc.find('{ "action": "shell", "resource": "git merge --ff-only*", "effect": "allow" }')
@@ -101,7 +101,7 @@ for agent in ("architect", "planner", "orchestrator", "reviewer", "tester", "wri
           f"opencode {agent}: no github_* tools")
 
 # GitHub MCP config: the token comes from the environment in both CLIs
-raw_oc = text("data/shared/mcp/opencode.jsonc")
+raw_oc = text("home/.config/opencode/opencode.jsonc")
 gh_oc = strip_jsonc_lines(raw_oc)["mcp"]["servers"]["github"]
 for name, gh, auth in (
     ("opencode", gh_oc, "Bearer {env:GH_TOKEN}"),
@@ -119,33 +119,33 @@ for name, raw in (("opencode", raw_oc),):
 
 # Shared policy block (code style / tests / verification scope) is appended to
 # the four working roles and nowhere else.
-policy = text("data/shared/agents/_policy.md")
+policy = text("home/.agents/agents/_policy.md")
 for section in ("## Code style", "## Tests", "## Verification scope"):
     check(section in policy, f"policy: has {section}")
 for agent in ("coder", "supper", "tester", "reviewer"):
-    body = text(f"data/config/agents/{agent}.md")
+    body = text(f"home/.config/opencode/agents/{agent}.md")
     check("## Verification scope" in body and "Default: no comment" in body,
           f"opencode {agent}: policy block appended")
 for agent in ("planner", "architect", "orchestrator", "marketing", "writer", "explore"):
-    path = f"data/config/agents/{agent}.md"
+    path = f"home/.config/opencode/agents/{agent}.md"
     if os.path.exists(os.path.join(DEV, path)):
         check("## Verification scope" not in text(path),
               f"opencode {agent}: no policy block")
 
 # Prompts: verification is scoped, tests are risk-based, comments are not mandatory.
-check("real branching" in text("data/shared/agents/reviewer.md"),
+check("real branching" in text("home/.agents/agents/reviewer.md"),
       "reviewer: tests are requested only for real branching")
-check("Flag missing tests," not in text("data/shared/agents/reviewer.md"),
+check("Flag missing tests," not in text("home/.agents/agents/reviewer.md"),
       "reviewer: blanket missing-tests demand is gone")
-check("docs/config-only issue needs neither" in text("data/shared/agents/orchestrator.md"),
+check("docs/config-only issue needs neither" in text("home/.agents/agents/orchestrator.md"),
       "orchestrator: docs/config batches skip tester")
-check("narrowest test target" in text("data/shared/agents/tester.md")
-      and "narrowest test target" in text("data/shared/agents/coder.md"),
+check("narrowest test target" in text("home/.agents/agents/tester.md")
+      and "narrowest test target" in text("home/.agents/agents/coder.md"),
       "coder/tester: verification is scoped to the narrowest target")
-check("Do not document private members" in text("data/shared/skills/dart-write-documentation/SKILL.md")
-      and "Prefer no comment over a redundant one" in text("data/shared/skills/dart-write-documentation/SKILL.md"),
+check("Do not document private members" in text("home/.agents/skills/dart-write-documentation/SKILL.md")
+      and "Prefer no comment over a redundant one" in text("home/.agents/skills/dart-write-documentation/SKILL.md"),
       "skill: doc comments are opt-in, not per member")
-check("## When NOT to write a test" in text("data/shared/skills/dart-add-unit-test/SKILL.md"),
+check("## When NOT to write a test" in text("home/.agents/skills/dart-add-unit-test/SKILL.md"),
       "skill: unit tests have an explicit skip list")
 
 # Permissions: the commands that used to ask on every use are allowed for the
@@ -172,7 +172,7 @@ check(tester_rules.get("mv *.env*") == "deny" and tester_rules.get("tee *.env*")
       "opencode tester: .env writes via mv/tee denied")
 
 # Merge style: squash is detected, not assumed, and only dangerous with develop.
-gitflow = text("data/shared/skills/git-flow/SKILL.md")
+gitflow = text("home/.agents/skills/git-flow/SKILL.md")
 check("Squash is the norm in main-only repos" in gitflow,
       "git-flow: squash is documented as safe without develop")
 check("Detect the repo's merge style" in gitflow,
@@ -181,28 +181,28 @@ check("MUST be merge commits, never squash" in gitflow,
       "git-flow: release/hotfix PRs stay merge commits")
 check("already merged" in gitflow and "gh pr list --state merged --head" in gitflow,
       "git-flow: merged branches are not re-merged")
-check("squash-merges" in text("data/shared/commands/pr.md"),
+check("squash-merges" in text("home/.agents/commands/pr.md"),
       "pr: squash repos put the substance in the PR title and body")
-check("Feature PRs may be squashed" in text("data/shared/commands/backmerge-check.md"),
+check("Feature PRs may be squashed" in text("home/.agents/commands/backmerge-check.md"),
       "backmerge-check: squash is only a problem with develop")
-check("merge commits are the policy anyway" not in text("data/shared/commands/triage-issues.md"),
+check("merge commits are the policy anyway" not in text("home/.agents/commands/triage-issues.md"),
       "triage-issues: no blanket merge-commit claim")
-check("already merged" in text("data/shared/commands/review.md"),
+check("already merged" in text("home/.agents/commands/review.md"),
       "review: already-merged branches are not re-reviewed as pending")
-check("Merge style is" in text("data/shared/AGENTS.md"),
+check("Merge style is" in text("home/.agents/AGENTS.md"),
       "AGENTS.md: merge style is the repo's own")
 
 # Merging: operator-only by default, one explicit authorisation per PR.
-check("explicitly authorises that one PR" in text("data/shared/AGENTS.md"),
+check("explicitly authorises that one PR" in text("home/.agents/AGENTS.md"),
       "AGENTS.md: a merge needs an explicit per-PR authorisation")
 check("explicitly authorises one specific PR" in gitflow
       and "Do not merge it - unless" in gitflow,
       "git-flow: merge exception is explicit and per PR")
-check(re.search(r"Do not merge it unless the\s+operator explicitly authorises", text("data/shared/commands/pr.md")),
+check(re.search(r"Do not merge it unless the\s+operator explicitly authorises", text("home/.agents/commands/pr.md")),
       "pr: no merge without explicit authorisation")
-check("explicitly authorises that PR" in text("data/shared/agents/coder.md"),
+check("explicitly authorises that PR" in text("home/.agents/agents/coder.md"),
       "coder: merge only on explicit authorisation")
-check("explicitly authorises one named PR" in text("data/shared/agents/supper.md"),
+check("explicitly authorises one named PR" in text("home/.agents/agents/supper.md"),
       "supper: merge only on explicit authorisation")
 
 for agent in ("coder", "supper"):
@@ -220,20 +220,20 @@ for resource in ("mv *", "npm *", "python3 *", "tee *"):
     check(resource not in reviewer_fm, f"opencode reviewer: no {resource}")
 
 # Work tracking: GitHub-first (milestones, discussions, decision label), one issue per deliverable.
-shared_agents = text("data/shared/AGENTS.md")
+shared_agents = text("home/.agents/AGENTS.md")
 check("milestone" in shared_agents and "Discussions" in shared_agents and "Refs #" in shared_agents,
       "AGENTS.md: work tracking uses milestones, discussions and Refs")
 check("Never one issue per plan step" in shared_agents, "AGENTS.md: an issue is a deliverable, not a step")
-check("Never plan one issue per step" in text("data/shared/agents/planner.md"),
+check("Never plan one issue per step" in text("home/.agents/agents/planner.md"),
       "planner: plans deliverables, not one issue per step")
 
 # Decisions: the architect returns options, the orchestrator asks the operator.
-arch = text("data/shared/agents/architect.md")
+arch = text("home/.agents/agents/architect.md")
 check("DECISION:" in arch and "Recommended:" in arch and "You do not choose" in arch,
       "architect: returns a DECISION block with options, does not choose")
-check("Decisions belong to the operator" in text("data/shared/agents/orchestrator.md"),
+check("Decisions belong to the operator" in text("home/.agents/agents/orchestrator.md"),
       "orchestrator: asks the operator when a choice is open")
-check("return a DECISION block" in text("data/shared/agents/coder.md"),
+check("return a DECISION block" in text("home/.agents/agents/coder.md"),
       "coder: stops at a choice instead of deciding")
 
 # Agent descriptions (merged from the former check_agent_descriptions): one format, same on both tools.
@@ -254,22 +254,49 @@ for tool in ("opencode",):
               f"{tool}/{name}: description is \'<Role>. <Permissions>. Use <when>.\', at most 170 characters")
 
 # Skill for GitHub repo setup exists and is named as the agents expect.
-check("name: github-repo-setup" in text("data/shared/skills/github-repo-setup/SKILL.md"),
+check("name: github-repo-setup" in text("home/.agents/skills/github-repo-setup/SKILL.md"),
       "skill: github-repo-setup is present")
 
-# Host overlay: merged at container start, never committed.
+# One host layout (the VPS). No host overlay, no host-config merge: the config opencode reads is
+# home/.config/opencode/opencode.jsonc, and it is the same on every host.
 dockerfile = text("Dockerfile")
 compose = text("docker-compose.yml")
 gitignore = open(os.path.join(DEV, "..", ".gitignore"), encoding="utf-8").read()
-check("COPY host-config.py /usr/local/bin/host-config" in dockerfile, "Dockerfile: ships host-config")
-check('"host-config; {' in dockerfile, "Dockerfile: entrypoint runs host-config first")
-check("./data/host:/home/develop/.config/dev-agent-host:ro" in compose, "compose: host overlay mounted read-only")
-check("OPENCODE_CONFIG=/home/develop/.local/state/dev-agent/opencode.jsonc" in compose,
-      "compose: opencode reads the merged config")
-check(".pi/" not in compose, "compose: no pi state mounted")
-check("*/data/*" in gitignore and "dev-agent/docker-compose.override.yml" in gitignore,
-      "gitignore: host overlay and compose override stay out of git")
-check(os.path.exists(os.path.join(DEV, "host-config.py")), "host-config.py exists")
+check(not os.path.exists(os.path.join(DEV, "host-config.py")) and not os.path.exists(os.path.join(DEV, "host.example")),
+      "no host overlay: host-config.py and host.example are gone")
+check("host-config" not in dockerfile and "data/host" not in compose and "DEV_AGENT_HOST" not in compose,
+      "Dockerfile and compose: no host overlay, no host label")
+check("OPENCODE_CONFIG" not in compose, "compose: opencode reads its default config (no merged state file)")
+check(os.path.isdir(os.path.join(DEV, "home/.agents")) and os.path.isdir(os.path.join(DEV, "home/.config/opencode")),
+      "home mirror: home/.agents and home/.config/opencode exist")
+check("./home/.agents:/home/develop/.agents" in compose and "./home/.config/opencode:/home/develop/.config/opencode" in compose,
+      "compose: home mirror mounted at the container home paths")
+check("!dev-agent/home/" in gitignore and "dev-agent/data/config" not in gitignore,
+      "gitignore: the home mirror is tracked, the old data/config is not")
+
+# The home mirror is copied to a host home, so it must hold no secrets and no runtime state.
+home_files = []
+for root, dirs, files in os.walk(os.path.join(DEV, "home")):
+    for f in files:
+        home_files.append(os.path.relpath(os.path.join(root, f), DEV))
+secret_like = [f for f in home_files if re.search(r"(^|/)(\.env[^/]*|auth\.json|service\.json|\.tasks\.db[^/]*|[^/]*\.key)$", f)]
+check(not secret_like, f"home mirror: no secrets or runtime state ({secret_like[:3]})")
+check(not any("/tasks/" in f for f in home_files), "home mirror: no task files")
+links = [os.path.join(root, f) for root, dirs, files in os.walk(os.path.join(DEV, "home"))
+         for f in dirs + files if os.path.islink(os.path.join(root, f))]
+for link in links:
+    target = os.readlink(link)
+    check(not os.path.isabs(target) and os.path.exists(link),
+          f"home mirror: {os.path.relpath(link, DEV)} is a relative link that resolves ({target})")
+
+# The sync script copies the mirror to a host home, dry run unless --apply, and never copies runtime state.
+sync = text("sync-to-pc.sh")
+check(sync.startswith("#!/bin/sh") and "set -eu" in sync, "sync-to-pc.sh: POSIX shell with strict mode")
+check("--dry-run" in sync and "--apply" in sync, "sync-to-pc.sh: dry run by default, --apply to copy")
+check("rsync" in sync and "-a" in sync, "sync-to-pc.sh: uses rsync -a, so relative links survive")
+for pattern in ("tasks/", ".tasks.db*", "service.json", ".env*", "auth.json"):
+    check(f"--exclude={pattern}" in sync, f"sync-to-pc.sh: excludes {pattern}")
+check(os.access(os.path.join(DEV, "sync-to-pc.sh"), os.X_OK), "sync-to-pc.sh is executable")
 
 # Generated agent files in git must match a fresh render, so a VPS pull needs no rendering.
 rendered = subprocess.run([sys.executable, os.path.join(DEV, "render-agents.py"), "--check"],
@@ -286,7 +313,7 @@ check("tmux new-session -d -s dev" not in dockerfile, "Dockerfile: no TUI tmux s
 
 # opencode-tasks: plugin enabled in config, Bun and the CLI in the image, the tick script shipped,
 # and the per-host schedule state kept out of git.
-oc_config = text("data/config/opencode.jsonc")
+oc_config = text("home/.config/opencode/opencode.jsonc")
 check('"plugins": ["opencode-tasks"]' in oc_config, "opencode.jsonc: opencode-tasks plugin enabled")
 check("bun install -g opencode-tasks@${OPENCODE_TASKS_VERSION}" in dockerfile and "bun.sh/install" in dockerfile,
       "Dockerfile: Bun and opencode-tasks installed")
@@ -294,8 +321,8 @@ check("COPY tasks-tick.sh /usr/local/bin/tasks-tick" in dockerfile and os.path.e
       "Dockerfile: tick script shipped")
 check("OPENCODE_TASKS_TICK=${OPENCODE_TASKS_TICK:-0}" in compose, "compose: tick is off unless a host sets it")
 gitignore_root = open(os.path.join(DEV, "..", ".gitignore"), encoding="utf-8").read()
-check("dev-agent/data/config/.tasks.db*" in gitignore_root and "dev-agent/data/config/service.json" in gitignore_root
-      and "dev-agent/data/config/tasks/" in gitignore_root,
+check("dev-agent/home/.config/opencode/.tasks.db*" in gitignore_root and "dev-agent/home/.config/opencode/service.json" in gitignore_root
+      and "dev-agent/home/.config/opencode/tasks/" in gitignore_root,
       "gitignore: task files, task database and service config stay out of git")
 
 # Service mode: the container's main process is opencode-service, which sets the service
@@ -310,7 +337,7 @@ check("exec opencode serve" not in dockerfile, "Dockerfile: standalone serve is 
 
 # GitHub tracking automation: the helper script, its commands, and the permissions behind them.
 import fnmatch
-GH_TRACK = "data/shared/bin/gh-track.sh"
+GH_TRACK = "home/.agents/bin/gh-track.sh"
 gh_track_path = os.path.join(DEV, GH_TRACK)
 check(os.path.exists(gh_track_path) and os.access(gh_track_path, os.X_OK), "gh-track.sh is present and executable")
 gh_track = text(GH_TRACK)
@@ -319,11 +346,11 @@ for sub in ("milestones", "set-milestone", "board-add", "status", "board"):
     check(f"    {sub})" in gh_track, f"gh-track.sh: has the {sub} subcommand")
 check(re.search(r"(?<![-\w])jq\b", re.sub(r"(?m)^#.*$", "", gh_track)) is None, "gh-track.sh: no standalone jq (the image has none)")
 for name in ("issue-start", "board-sync", "milestone-status", "lighthouse"):
-    check(os.path.exists(os.path.join(DEV, f"data/shared/commands/{name}.md")), f"command: /{name} exists")
-check("CHROME_PATH=" not in text("data/shared/commands/lighthouse.md"),
+    check(os.path.exists(os.path.join(DEV, f"home/.agents/commands/{name}.md")), f"command: /{name} exists")
+check("CHROME_PATH=" not in text("home/.agents/commands/lighthouse.md"),
       "lighthouse: no env prefix (CHROME_PATH comes from the image)")
 check("ENV CHROME_PATH=/usr/bin/chromium" in dockerfile, "Dockerfile: CHROME_PATH set for Lighthouse")
-check("gh-track.sh" in text("data/shared/commands/issue-new.md") and "milestones" in text("data/shared/commands/issue-new.md"),
+check("gh-track.sh" in text("home/.agents/commands/issue-new.md") and "milestones" in text("home/.agents/commands/issue-new.md"),
       "issue-new: asks for a milestone via the helper")
 
 def split_fragments(command):
@@ -428,11 +455,11 @@ for agent in sorted(glob.glob(os.path.join(DEV, "agents/opencode/*.frontmatter.y
 
 # Tool commands in AGENTS.md must be installed by the image or shipped in data/shared, or the agents
 # will look for them or trust a wrong name. Each command in the table's "Command" column is checked
-# by its first word: the image installs it (named in the Dockerfile) or it is a helper in data/shared/bin.
-agents_md = text("data/shared/AGENTS.md")
+# by its first word: the image installs it (named in the Dockerfile) or it is a helper in home/.agents/bin.
+agents_md = text("home/.agents/AGENTS.md")
 tools_section = agents_md.split("## Installed tools and paths", 1)[-1]
 dockerfile = text("Dockerfile")
-shared_bin = {os.path.basename(p) for p in glob.glob(os.path.join(DEV, "data/shared/bin/*"))}
+shared_bin = {os.path.basename(p) for p in glob.glob(os.path.join(DEV, "home/.agents/bin/*"))}
 commands = set()
 for row in tools_section.splitlines():
     cells = [c.strip() for c in row.strip().strip("|").split("|")]
@@ -441,11 +468,11 @@ for row in tools_section.splitlines():
     commands.update(tok.split()[0] for tok in re.findall(r"`([^`]+)`", cells[1]))
 for command in sorted(commands):
     check(command in dockerfile or command in shared_bin,
-          f"AGENTS.md command '{command}' is installed by the image or shipped in data/shared/bin")
+          f"AGENTS.md command '{command}' is installed by the image or shipped in home/.agents/bin")
 check("/home/develop/.agents/bin" in dockerfile, "image: ~/.agents/bin is on PATH (shared helpers resolve by name)")
 
 # Browser checks: the screenshot helper, /web-check, the permissions behind them, and Chromium's /dev/shm.
-WEB_SHOT = "data/shared/bin/web-shot.sh"
+WEB_SHOT = "home/.agents/bin/web-shot.sh"
 web_shot_path = os.path.join(DEV, WEB_SHOT)
 check(os.path.exists(web_shot_path) and os.access(web_shot_path, os.X_OK), "web-shot.sh is present and executable")
 web_shot = text(WEB_SHOT)
@@ -453,8 +480,8 @@ check(web_shot.startswith("#!/bin/sh") and "set -eu" in web_shot, "web-shot.sh: 
 for flag in ("--headless=new", "--no-sandbox", "--disable-dev-shm-usage", "--screenshot="):
     check(flag in web_shot, f"web-shot.sh: chromium runs with {flag}")
 check("timeout 90" in web_shot, "web-shot.sh: a hung browser is killed after 90 seconds")
-check(os.path.exists(os.path.join(DEV, "data/shared/commands/web-check.md")), "command: /web-check exists")
-check("agent: tester" in text("data/shared/commands/web-check.md"), "web-check: runs on the tester role")
+check(os.path.exists(os.path.join(DEV, "home/.agents/commands/web-check.md")), "command: /web-check exists")
+check("agent: tester" in text("home/.agents/commands/web-check.md"), "web-check: runs on the tester role")
 for role in ("coder", "tester"):
     check(effective_shell(role, "web-shot.sh http://localhost/ desktop home") == "allow",
           f"permissions: {role} may run the screenshot helper")
@@ -463,7 +490,7 @@ check(effective_shell("tester", "chromium --headless=new http://localhost/") == 
 check(effective_shell("tester", "npx --yes playwright@latest test") == "ask",
       "permissions: tester cannot run arbitrary npx (only the pinned Lighthouse)")
 check("shm_size:" in compose and "1gb" in compose, "compose: dev-agent has shm_size 1gb for Chromium")
-check("web-shot.sh" in text("data/shared/agents/tester.md") or "web-check" in text("data/shared/agents/tester.md"),
+check("web-shot.sh" in text("home/.agents/agents/tester.md") or "web-check" in text("home/.agents/agents/tester.md"),
       "tester prompt: points browser checks at the helper")
 
 passed = sum(results)
