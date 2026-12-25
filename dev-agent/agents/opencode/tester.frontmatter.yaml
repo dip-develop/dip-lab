@@ -308,7 +308,7 @@ permissions:
     effect: deny
   # /web-check: the screenshot helper only.
   - action: shell
-    resource: "/home/develop/.agents/bin/web-shot.sh*"
+    resource: "web-shot.sh*"
     effect: allow
   # /lighthouse: the pinned CLI only. Chrome comes from the image's CHROME_PATH, so no env prefix is needed.
   - action: shell

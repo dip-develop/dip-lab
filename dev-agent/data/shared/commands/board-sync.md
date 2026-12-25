@@ -7,7 +7,7 @@ If you are the orchestrator, hand the whole job below to one `coder` subagent ca
 
 Check the board against the repo. $ARGUMENTS may narrow it to one milestone.
 
-1. Read the state, with no changes: `gh issue list --state all --limit 300 --json number,title,state,milestone`, `gh pr list --state all --limit 100 --json number,title,state,body,baseRefName`, and `/home/develop/.agents/bin/gh-track.sh board`.
+1. Read the state, with no changes: `gh issue list --state all --limit 300 --json number,title,state,milestone`, `gh pr list --state all --limit 100 --json number,title,state,body,baseRefName`, and `gh-track.sh board`.
 2. For each issue, work out the expected Status:
    - closed issue: Done
    - open issue with an open PR whose body says `Refs #<n>`: In progress

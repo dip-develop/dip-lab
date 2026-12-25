@@ -379,7 +379,7 @@ cases = [
     ("coder", "gh api repos/dip-develop/dip-lab/milestones/3 -X PUT", "deny"),
     ("coder", "gh api repos/dip-develop/dip-lab/issues -X POST", "ask"),
     ("coder", "gh label create type:feature", "allow"),
-    ("coder", "/home/develop/.agents/bin/gh-track.sh board-add 5", "allow"),
+    ("coder", "gh-track.sh board-add 5", "allow"),
     ("coder", "gh pr merge 5", "ask"),
     ("tester", "npx --yes lighthouse@12.2.1 https://dipdev.de/", "allow"),
     ("tester", "CHROME_PATH=/usr/bin/chromium npx --yes lighthouse@12.2.1 https://dipdev.de/", "ask"),
@@ -394,8 +394,8 @@ cases = [
     ("coder", "dart run tool/fold_probe.dart http://localhost:8199", "allow"),
     ("coder", "CHROME_BIN=/usr/bin/chromium dart run tool/fold_probe.dart http://localhost:8199", "ask"),
     # Screenshot helper: the only browser route for coder and tester.
-    ("coder", "/home/develop/.agents/bin/web-shot.sh http://localhost:8199 desktop home", "allow"),
-    ("tester", "/home/develop/.agents/bin/web-shot.sh http://localhost:8199 mobile home", "allow"),
+    ("coder", "web-shot.sh http://localhost:8199 desktop home", "allow"),
+    ("tester", "web-shot.sh http://localhost:8199 mobile home", "allow"),
     ("tester", "chromium --headless=new http://localhost/", "ask"),
 ]
 for agent, command, expected in cases:
@@ -426,17 +426,23 @@ for agent in sorted(glob.glob(os.path.join(DEV, "agents/opencode/*.frontmatter.y
             check((name, resource) in SUBAGENT_ASKS_KNOWN,
                   f"subagent {name}: ask on '{resource}' is listed in SUBAGENT_ASKS_KNOWN")
 
-# Tool paths in AGENTS.md must name something the image really installs, or the agents will
-# search for it or trust a wrong path. Each absolute path's file name must appear in the Dockerfile
-# or be a file in data/shared (the helpers copied into the image).
+# Tool commands in AGENTS.md must be installed by the image or shipped in data/shared, or the agents
+# will look for them or trust a wrong name. Each command in the table's "Command" column is checked
+# by its first word: the image installs it (named in the Dockerfile) or it is a helper in data/shared/bin.
 agents_md = text("data/shared/AGENTS.md")
 tools_section = agents_md.split("## Installed tools and paths", 1)[-1]
 dockerfile = text("Dockerfile")
-shared_files = {os.path.basename(p) for p in glob.glob(os.path.join(DEV, "data/shared/**/*"), recursive=True)}
-for path in sorted(set(re.findall(r"`(/[^`\s]+)`", tools_section))):
-    name = os.path.basename(path)
-    check(name in dockerfile or name in shared_files,
-          f"AGENTS.md tool path {path} is installed by the image or shipped in data/shared")
+shared_bin = {os.path.basename(p) for p in glob.glob(os.path.join(DEV, "data/shared/bin/*"))}
+commands = set()
+for row in tools_section.splitlines():
+    cells = [c.strip() for c in row.strip().strip("|").split("|")]
+    if len(cells) < 2 or cells[0] in ("Tool", "---", "") or set(cells[0]) <= set("-"):
+        continue
+    commands.update(tok.split()[0] for tok in re.findall(r"`([^`]+)`", cells[1]))
+for command in sorted(commands):
+    check(command in dockerfile or command in shared_bin,
+          f"AGENTS.md command '{command}' is installed by the image or shipped in data/shared/bin")
+check("/home/develop/.agents/bin" in dockerfile, "image: ~/.agents/bin is on PATH (shared helpers resolve by name)")
 
 # Browser checks: the screenshot helper, /web-check, the permissions behind them, and Chromium's /dev/shm.
 WEB_SHOT = "data/shared/bin/web-shot.sh"
@@ -450,7 +456,7 @@ check("timeout 90" in web_shot, "web-shot.sh: a hung browser is killed after 90 
 check(os.path.exists(os.path.join(DEV, "data/shared/commands/web-check.md")), "command: /web-check exists")
 check("agent: tester" in text("data/shared/commands/web-check.md"), "web-check: runs on the tester role")
 for role in ("coder", "tester"):
-    check(effective_shell(role, "/home/develop/.agents/bin/web-shot.sh http://localhost/ desktop home") == "allow",
+    check(effective_shell(role, "web-shot.sh http://localhost/ desktop home") == "allow",
           f"permissions: {role} may run the screenshot helper")
 check(effective_shell("tester", "chromium --headless=new http://localhost/") == "ask",
       "permissions: tester has no direct browser command (it uses the helper)")

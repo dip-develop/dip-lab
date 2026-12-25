@@ -212,6 +212,8 @@ RUN for tool in psql mysql mariadb redis-cli; do \
     done
 
 ENV PATH="/home/develop/.local/bin:${PATH}"
+# Shared helpers (gh-track.sh, web-shot.sh) live in ~/.agents/bin, which is the data/shared mount.
+ENV PATH="/home/develop/.agents/bin:${PATH}"
 
 # opencode - the first agent CLI in this box, not the only one.
 # Add more CLI installs here later without touching anything above.
@@ -371,7 +373,7 @@ RUN printf '\n# dev-agent test-DB env\n[ -f ~/.config/dev-agent/env.sh ] && . ~/
 # shim), then the pub-global and Dart-managed install dirs
 # (pre-populated at build time by the global CLI installs above /
 # IDE tooling).
-RUN printf '\n# dev-agent toolchain PATH\nexport PATH="/opt/dart-sdk/bin:$PATH"\nexport PATH="/opt/tailwindcss:$PATH"\nexport PATH="$PATH:/home/develop/flutter/bin"\nexport PATH="$PATH":"$HOME/.local/state/Dart/install/bin"\nexport PATH="$PATH":"$HOME/.pub-cache/bin"\n# Flutter web tooling: point flutter doctor / chrome driver at the apt-installed chromium.\nexport CHROME_EXECUTABLE="/usr/bin/chromium"\n' \
+RUN printf '\n# dev-agent toolchain PATH\nexport PATH="/home/develop/.agents/bin:$PATH"\nexport PATH="/opt/dart-sdk/bin:$PATH"\nexport PATH="/opt/tailwindcss:$PATH"\nexport PATH="$PATH:/home/develop/flutter/bin"\nexport PATH="$PATH":"$HOME/.local/state/Dart/install/bin"\nexport PATH="$PATH":"$HOME/.pub-cache/bin"\n# Flutter web tooling: point flutter doctor / chrome driver at the apt-installed chromium.\nexport CHROME_EXECUTABLE="/usr/bin/chromium"\n' \
         >> /home/develop/.bashrc
 
 WORKDIR /home/develop/projects

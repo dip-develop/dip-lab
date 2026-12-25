@@ -160,13 +160,13 @@ available in both the TUI and the web UI:
   due date, and issues missing from the board.
 - `/web-check [url]` - screenshots of a running web app at desktop and mobile
   sizes, plus its browser console errors (delegates to `tester`; the helper
-  is `/home/develop/.agents/bin/web-shot.sh`; screenshots land in
+  is `web-shot.sh`; screenshots land in
   `/tmp/opencode/shots/` inside the container. To copy them to the host:
   `docker cp dev-agent:/tmp/opencode/shots ./shots`).
 - `/lighthouse [url]` - Lighthouse mobile performance audit (delegates to the
   `tester` subagent; default URL https://dipdev.de/).
 
-GitHub milestones and board Status go through `/home/develop/.agents/bin/gh-track.sh`
+GitHub milestones and board Status go through `gh-track.sh`
 (in `data/shared/bin/`, shared with the agents through `~/.agents`). Its
 subcommands are `milestones`, `set-milestone`, `board-add`, `status` and `board`.
 

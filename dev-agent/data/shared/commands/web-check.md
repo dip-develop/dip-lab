@@ -8,8 +8,8 @@ If you are the orchestrator, hand the whole job below to one `tester` subagent c
 Check this URL: $ARGUMENTS (if empty, ask the operator which running app to check; do not start a server).
 
 1. For each size, run the helper with the URL, the size and a name for the page:
-   `/home/develop/.agents/bin/web-shot.sh <url> desktop home`
-   `/home/develop/.agents/bin/web-shot.sh <url> mobile home`
+   `web-shot.sh <url> desktop home`
+   `web-shot.sh <url> mobile home`
    Use the same name for both sizes. Browser is set by the image, so do not add an environment prefix or start Chromium yourself.
 2. Read the console errors each run prints. Report them grouped by size, with the message text.
 3. Report the screenshot paths. The operator can copy them to the host with `docker cp dev-agent:/tmp/opencode/shots ./shots`.
