@@ -31,7 +31,7 @@ Use the tools below as they are installed. Do not search for them (`which`, `whe
 | Jaspr CLI | `jaspr` | `/home/develop/.pub-cache/bin`. |
 | skills CLI | `skills` | `/home/develop/.pub-cache/bin`. Run `skills get <pkg>` inside a project. |
 | Tailwind CSS | `/opt/tailwindcss/tailwindcss` | Standalone binary. |
-| GitHub CLI | `/usr/bin/gh` | Use `gh` for issues, PRs and reviews. Board Status goes only through `gh-track.sh`. |
+| GitHub CLI | `/usr/bin/gh` | Already authenticated through `GH_TOKEN`, which is exported into the container. Do not run `gh auth login`, `gh auth status` or `gh auth token` to check it: if a call fails with an auth error, report it to the operator. Never print or echo `GH_TOKEN`. Use `gh` for issues, PRs and reviews. Board Status goes only through `gh-track.sh`. |
 | Git | `/usr/bin/git` | |
 | Node, npm, npx | `/usr/bin/node`, `/usr/bin/npm`, `/usr/bin/npx` | From NodeSource. Never `apt install npm`: it removes nodejs. |
 | Bun | `/home/develop/.bun/bin/bun` | |
