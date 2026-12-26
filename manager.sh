@@ -156,6 +156,24 @@ setup_directories() {
 }
 
 # ── Permissions ──────────────────────────────────────────────────────────────
+# as_root: run a command as root. Not root -> sudo -n, which never prompts, so a run cannot hang.
+as_root() {
+    if [ "$(id -u)" -eq 0 ]; then "$@"; else sudo -n "$@"; fi
+}
+
+# chown_path <uid:gid> <path>...: set the owner; warn with the exact command if it cannot.
+# (Before, these chowns failed silently as a normal user and nothing was fixed.)
+chown_path() {
+    local owner=$1 p
+    shift
+    for p in "$@"; do
+        [ -e "$p" ] || continue
+        if ! as_root chown -R "$owner" "$p" 2>/dev/null; then
+            log warn "owner of $p is not $owner: run  sudo chown -R $owner $p"
+        fi
+    done
+}
+
 fix_permissions() {
     log info "Fixing permissions..."
 
@@ -167,20 +185,20 @@ fix_permissions() {
     find "$SCRIPT_DIR/proxy" -name "acme.json" -exec chmod 600 {} \; 2>/dev/null || true
 
     mkdir -p "$SCRIPT_DIR/automation/data/automation"
-    chown -R 1000:1000 "$SCRIPT_DIR/automation/data/automation" 2>/dev/null || true
+    chown_path 1000:1000 "$SCRIPT_DIR/automation/data/automation"
 
     mkdir -p "$SCRIPT_DIR/cloud/data/cloud"
     # seafile-mc v13 (NON_ROOT) runs as uid 8000
-    chown -R 8000:8000 "$SCRIPT_DIR/cloud/data" 2>/dev/null || true
+    chown_path 8000:8000 "$SCRIPT_DIR/cloud/data"
     # Production data lives on object storage, not in repo
     if [ -d /mnt/object-storage/data/cloud ]; then
         timeout 10 chown -R 8000:8000 /mnt/object-storage/data/cloud 2>/dev/null || log warn "Could not chown /mnt/object-storage/data/cloud (need root?)"
     fi
 
     mkdir -p "$SCRIPT_DIR/databases/data"
-    chown -R 999:999 "$SCRIPT_DIR/databases/data/postgres" 2>/dev/null || true
-    chown -R 999:999 "$SCRIPT_DIR/databases/data/mysql" 2>/dev/null || true
-    chown -R 6379:6379 "$SCRIPT_DIR/databases/data/redis" 2>/dev/null || true
+    chown_path 999:999 "$SCRIPT_DIR/databases/data/postgres"
+    chown_path 999:999 "$SCRIPT_DIR/databases/data/mysql"
+    chown_path 6379:6379 "$SCRIPT_DIR/databases/data/redis"
 
     # dev-agent: ownership must match the container user. UID/GID are
     # configurable via dev-agent/.env (DEVELOP_UID/DEVELOP_GID,
@@ -194,7 +212,7 @@ fix_permissions() {
     da_gid=${da_gid:-1000}
     # The container writes task files and service.json into home/.config/opencode.
     mkdir -p "$SCRIPT_DIR/dev-agent/data/projects" "$SCRIPT_DIR/dev-agent/home/.config/opencode"
-    chown -R "$da_uid:$da_gid" "$SCRIPT_DIR/dev-agent/data/projects" "$SCRIPT_DIR/dev-agent/home/.config/opencode" 2>/dev/null || true
+    chown_path "$da_uid:$da_gid" "$SCRIPT_DIR/dev-agent/data/projects" "$SCRIPT_DIR/dev-agent/home/.config/opencode"
 
     # email: the container runs as DEVELOP_UID:DEVELOP_GID from email/.env (default 1000:1000),
     # so ./data must belong to that user.
@@ -206,7 +224,7 @@ fix_permissions() {
     em_uid=${em_uid:-1000}
     em_gid=${em_gid:-1000}
     mkdir -p "$SCRIPT_DIR/email/data/etc" "$SCRIPT_DIR/email/data/data"
-    chown -R "$em_uid:$em_gid" "$SCRIPT_DIR/email/data" 2>/dev/null || true
+    chown_path "$em_uid:$em_gid" "$SCRIPT_DIR/email/data"
 
     log ok "Permissions fixed"
 }
