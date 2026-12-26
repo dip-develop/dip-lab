@@ -16,21 +16,36 @@ Mail server for `MAIL_DOMAIN`. Data is kept in the shared Postgres (`postgres` s
 
 Open 25, 465, 993 in the firewall. Do not open `EMAIL_SETUP_PORT`. Port 587 is not published; add `587:587` to compose only if clients need it.
 
+## Which settings are read from `.env`
+
+Stalwart reads only a few environment variables at start (the docs, "Environment variables"). Everything else is set in the WebUI and stored in the data store. From `.env` the container reads:
+
+| Variable | Used for |
+|---|---|
+| `EMAIL_IMAGE_TAG` | compose: image tag (`latest` or `v1`) |
+| `DEVELOP_UID`, `DEVELOP_GID` | compose: container user, owner of `./data` |
+| `TZ` | timezone |
+| `STALWART_PUBLIC_URL` | public base URL in discovery documents |
+| `STALWART_HOSTNAME` | node name, proposed as server hostname by the wizard |
+| `STALWART_RECOVERY_ADMIN` | temporary admin, **remove after setup** |
+| `BIND_IP`, `EMAIL_SETUP_PORT`, `DOMAIN` | compose: port bindings and Traefik host |
+
+Database credentials are **not** environment variables. They are entered in the WebUI (see step 5). The password is kept in `databases/.env` (`STALWART_DB_PASSWORD`), which `create-stalwart-db.sh` uses.
+
 ## Steps
 
-1. `./setup.sh` creates `.env` and the data folders. Fill the empty values in `.env`:
-   - `STALWART_RECOVERY_ADMIN=admin:<password>` (`openssl rand -base64 32`)
-   - `STALWART_DB_PASSWORD` (the same value as in `databases/.env`)
-2. In `databases/`, run `./create-stalwart-db.sh`. It creates the role `stalwart` and the database `stalwart`. It is safe to run again.
-3. `docker compose up -d` in `email/`.
-4. Open the wizard through an SSH tunnel:
-   `ssh -L 13672:127.0.0.1:13672 user@<vps>`, then `http://localhost:13672/admin/`. Log in as `admin` with the password from `STALWART_RECOVERY_ADMIN`.
-5. In the WebUI:
-   - **Settings › Storage › Data Store**: type PostgreSQL, host `postgres`, port `5432`, database `stalwart`, user `stalwart`, password `STALWART_DB_PASSWORD`. Save and restart `email`.
-   - **Settings › Storage › Blob Store**: set to File, path inside the container `/var/lib/stalwart`. Do not leave it on Default: then message contents go into Postgres too.
-   - **Settings › Server › Network**: hostname `DOMAIN`.
-   - Create the admin account for daily use and change the password. Do not keep the recovery admin for daily use.
-6. Add the domain `MAIL_DOMAIN` and its mailboxes in the WebUI.
+1. `./setup.sh` creates `.env` and the data folders. Fill in `STALWART_RECOVERY_ADMIN` (`openssl rand -base64 32`), and set `DEVELOP_UID` and `DEVELOP_GID` to the host user (`id -u`, `id -g`).
+2. In `databases/`, put `STALWART_DB_NAME`, `STALWART_DB_USER` and `STALWART_DB_PASSWORD` into `.env`, then run `./create-stalwart-db.sh`. It creates the role and database `stalwart` and is safe to run again. `manager.sh` runs it on `start` and `update-all` when the password is set.
+3. `docker compose up -d` in `email/` (or `./manager.sh start email`).
+4. Open the wizard. It listens on the address in `docker-compose.yml` (`10.0.0.1:EMAIL_SETUP_PORT` over WireGuard): `http://10.0.0.1:13672/admin/`. Log in as `admin` with the password from `STALWART_RECOVERY_ADMIN`.
+5. In the WebUI, set:
+   - **Settings › Storage › Data Store**: PostgreSQL, host `postgres`, port `5432`, database `stalwart`, user `stalwart`, password = `STALWART_DB_PASSWORD`, TLS off. Save, then restart `email`.
+   - **Settings › Storage › Blob Store**: File, path `/var/lib/stalwart`. Do not leave it on Default: message contents would go into Postgres.
+   - **Settings › Server › Network**: hostname `mail.dm-home.de`.
+   - Create a normal admin account and sign in with it. Then remove the `STALWART_RECOVERY_ADMIN` line from `.env` and run `docker compose up -d` (a restart does not pick up env changes).
+6. Add the domain `MAIL_DOMAIN` and the mailboxes in the WebUI.
+
+Image: `EMAIL_IMAGE_TAG=latest` pulls the newest release on every `docker compose up` and `manager.sh update-all`. A new major version can change the data format or the config, so read the release notes before an update and pin `v1` in `.env` if you need to stay on 1.x.
 
 A change of Data Store does not move data. Set it before the first real mail arrives.
 

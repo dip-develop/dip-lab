@@ -196,9 +196,17 @@ fix_permissions() {
     mkdir -p "$SCRIPT_DIR/dev-agent/data/projects" "$SCRIPT_DIR/dev-agent/home/.config/opencode"
     chown -R "$da_uid:$da_gid" "$SCRIPT_DIR/dev-agent/data/projects" "$SCRIPT_DIR/dev-agent/home/.config/opencode" 2>/dev/null || true
 
-    # email (stalwart image) runs as uid/gid 2000
+    # email: the container runs as DEVELOP_UID:DEVELOP_GID from email/.env (default 1000:1000),
+    # so ./data must belong to that user.
+    local em_uid=1000 em_gid=1000
+    if [ -f "$SCRIPT_DIR/email/.env" ]; then
+        em_uid=$(grep -E '^DEVELOP_UID=' "$SCRIPT_DIR/email/.env" | cut -d= -f2 | tr -d '[:space:]')
+        em_gid=$(grep -E '^DEVELOP_GID=' "$SCRIPT_DIR/email/.env" | cut -d= -f2 | tr -d '[:space:]')
+    fi
+    em_uid=${em_uid:-1000}
+    em_gid=${em_gid:-1000}
     mkdir -p "$SCRIPT_DIR/email/data/etc" "$SCRIPT_DIR/email/data/data"
-    chown -R 2000:2000 "$SCRIPT_DIR/email/data" 2>/dev/null || true
+    chown -R "$em_uid:$em_gid" "$SCRIPT_DIR/email/data" 2>/dev/null || true
 
     log ok "Permissions fixed"
 }

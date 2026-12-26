@@ -1,14 +1,18 @@
 services:
   email:
-    image: stalwartlabs/stalwart:v1
+    # latest follows the newest release. Pin EMAIL_IMAGE_TAG=v1 in .env to stay on one major.
+    image: stalwartlabs/stalwart:${EMAIL_IMAGE_TAG:-latest}
+    pull_policy: always
     container_name: email
     restart: unless-stopped
     init: true
+    # Same host user as the other subprojects (DEVELOP_UID/DEVELOP_GID in .env).
+    # ./data must be owned by this UID:GID (manager.sh fix_permissions does it).
+    user: "${DEVELOP_UID:-1000}:${DEVELOP_GID:-1000}"
     env_file:
       - .env
-    # security_opt: no-new-privileges omitted so UID 2000 can bind low mail
-    # ports (<1024) via the binary's cap_net_bind_service file capability
-    # (dev-agent precedent). No cap_drop.
+    # security_opt: no-new-privileges omitted: the binary gets cap_net_bind_service
+    # as a file capability, which no-new-privileges would block (ports below 1024).
     ports:
       # Mail ports are TCP and published directly, NOT proxied by Traefik.
       - "${BIND_IP:-0.0.0.0}:25:25"
@@ -16,7 +20,7 @@ services:
       - "${BIND_IP:-0.0.0.0}:993:993"
       - "${BIND_IP:-0.0.0.0}:995:995"
       - "${BIND_IP:-0.0.0.0}:4190:4190"
-      # Setup/recovery HTTP wizard on loopback only.
+      # Setup/recovery HTTP wizard: bound to the WireGuard address (see README).
       - "10.0.0.1:${EMAIL_SETUP_PORT:-8080}:8080"
     volumes:
       - ./data/etc:/etc/stalwart
@@ -25,12 +29,7 @@ services:
       - internal
       - web
       - database
-    healthcheck:
-      test: ["CMD-SHELL", "curl -fsSk https://127.0.0.1:443/healthz/live || curl -fsS http://127.0.0.1:8080/healthz/live"]
-      interval: 1m
-      timeout: 10s
-      retries: 3
-      start_period: 2m
+    # No healthcheck here: the image has its own (STALWART_HEALTHCHECK_URL).
     deploy:
       resources:
         limits:
@@ -43,6 +42,9 @@ services:
       - "traefik.http.routers.email.entrypoints=websecure"
       - "traefik.http.routers.email.tls.certresolver=letsencrypt"
       - "traefik.http.services.email.loadbalancer.server.port=443"
+      - "traefik.http.services.email.loadbalancer.server.scheme=https"
+      - "traefik.http.serverstransports.email-internal.insecureskipverify=true"
+      - "traefik.http.services.email.loadbalancer.serverstransport=email-internal@docker"
       # Mail ports (25/465/993/995/4190) are TCP and NOT proxied by Traefik;
       # they are published directly above.
 
