@@ -40,7 +40,7 @@ Database credentials are **not** environment variables. They are entered in the 
 4. Open the wizard. It listens on the address in `docker-compose.yml` (`10.0.0.1:EMAIL_SETUP_PORT` over WireGuard): `http://10.0.0.1:13672/admin/`. Log in as `admin` with the password from `STALWART_RECOVERY_ADMIN`.
 5. In the WebUI, set:
    - **Settings › Storage › Data Store**: PostgreSQL, host `postgres`, port `5432`, database `stalwart`, user `stalwart`, password = `STALWART_DB_PASSWORD`, TLS off. Save, then restart `email`.
-   - **Settings › Storage › Blob Store**: File, path `/var/lib/stalwart`. Do not leave it on Default: message contents would go into Postgres.
+   - **Settings › Storage › Blob Store**: FileSystem, path `/var/lib/stalwart/blobs` (the object storage mount, see *Blobs* below). Do not leave it on Default: message contents would go into Postgres.
    - **Settings › Server › Network**: hostname `mail.dm-home.de`.
    - Create a normal admin account and sign in with it. Then remove the `STALWART_RECOVERY_ADMIN` line from `.env` and run `docker compose up -d` (a restart does not pick up env changes).
 6. Add the domain `MAIL_DOMAIN` and the mailboxes in the WebUI.
@@ -48,6 +48,18 @@ Database credentials are **not** environment variables. They are entered in the 
 Image: `EMAIL_IMAGE_TAG=latest` pulls the newest release on every `docker compose up` and `manager.sh update-all`. A new major version can change the data format or the config, so read the release notes before an update and pin `v1` in `.env` if you need to stay on 1.x.
 
 A change of Data Store does not move data. Set it before the first real mail arrives.
+
+## Blobs (attachments and File Storage) on object storage
+
+Messages with attachments and the files of Sharing › File Storage are stored as blobs. The metadata stays in Postgres. The blobs go to `/mnt/object-storage/data/email/blobs` on the host, mounted into the container at `/var/lib/stalwart/blobs`, the same way gallery uses it.
+
+- `setup.sh` creates the folder and the marker `.stalwart` there. Check: `ls -la /mnt/object-storage/data/email/blobs`.
+- The container does not start if the mount is missing (`create_host_path: false`). Fix the mount, then `docker compose up -d`.
+- The folder must be writable for `DEVELOP_UID:DEVELOP_GID`. Set the mount options so that the uid/gid match (for s3fs or rclone: `uid=`, `gid=`).
+- In the WebUI, Blob Store is FileSystem with path `/var/lib/stalwart/blobs`. Cache swapping cannot use the blob store, so set it to LocalFile with a folder on the local disk (`/var/lib/stalwart/cache`).
+- The backup in `manager.sh` covers `email/data` and the Postgres dump. The blobs in object storage are not in it: back them up with the object storage itself, as for gallery.
+
+If the object storage is S3-compatible and you have keys, the S3 variant of the Blob Store works without a mount. Use it instead of the mount if the mount is unreliable.
 
 ## DNS for `MAIL_DOMAIN`
 

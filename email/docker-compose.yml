@@ -25,6 +25,14 @@ services:
     volumes:
       - ./data/etc:/etc/stalwart
       - ./data/data:/var/lib/stalwart
+      # Blobs (attachments, Sieve scripts, File Storage) on the object storage mount, as gallery does.
+      # create_host_path: false -> compose refuses to start when the mount is missing, instead of
+      # silently writing blobs to the local disk.
+      - type: bind
+        source: /mnt/object-storage/data/email/blobs
+        target: /var/lib/stalwart/blobs
+        bind:
+          create_host_path: false
     networks:
       - internal
       - web
