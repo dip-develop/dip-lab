@@ -74,10 +74,21 @@ max_connections=200
 Applied via `command:` in `docker-compose.yml`:
 
 ```
-maxmemory 512mb
-maxmemory-policy allkeys-lru
+maxmemory ${REDIS_MAXMEMORY}          # default 1gb, set in .env
+maxmemory-policy noeviction
 RDB snapshots only (no AOF)
 ```
+
+`noeviction` is deliberate. Immich and the other apps keep their job queues in Redis. With `allkeys-lru`, Redis would drop queued jobs silently when the cap is reached. With `noeviction`, Redis refuses new writes instead (`OOM command not allowed`), which shows up in the app logs.
+
+Check memory use:
+
+```
+PASS=$(grep ^REDIS_PASSWORD= .env | cut -d= -f2-)
+docker exec redis redis-cli -a "$PASS" --no-auth-warning INFO memory | grep -E 'used_memory_human|maxmemory_human'
+```
+
+To change the cap, edit `REDIS_MAXMEMORY` in `.env` and recreate the container (`docker compose up -d redis`; a restart does not pick up the new command). Keep the cap below the container limit (1536M). If you raise the cap, raise the container limit with it.
 
 ## First-start caveat
 
