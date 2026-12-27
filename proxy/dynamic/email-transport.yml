@@ -1,0 +1,8 @@
+# Traefik talks to the email (Stalwart) container over HTTPS on 443. Stalwart's certificate
+# is internal (not issued for the proxy), so the transport skips verification on this
+# internal network only. Defined here (file provider), because a serversTransport given as a
+# Docker label is not found by Traefik.
+http:
+  serversTransports:
+    email-internal:
+      insecureSkipVerify: true

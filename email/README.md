@@ -63,6 +63,8 @@ If the object storage is S3-compatible and you have keys, the S3 variant of the 
 
 ## DNS for `MAIL_DOMAIN`
 
+**Create these records before the first start.** Traefik requests the certificate for `DOMAIN` from Let's Encrypt, and that request fails (`NXDOMAIN`) until the `A` record exists. Without the certificate and the record, `https://mail.dm-home.de` does not work.
+
 - `A` for `DOMAIN` → the VPS address.
 - `MX` for `MAIL_DOMAIN` → `DOMAIN` (priority 10).
 - `PTR` (reverse DNS) for the VPS address → `DOMAIN`. Set it at the VPS provider.
