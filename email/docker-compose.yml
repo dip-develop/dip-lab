@@ -49,8 +49,8 @@ services:
       - "traefik.http.routers.email.rule=Host(`${DOMAIN:-mail.example.com}`)"
       - "traefik.http.routers.email.entrypoints=websecure"
       - "traefik.http.routers.email.tls.certresolver=letsencrypt"
-      - "traefik.http.services.email.loadbalancer.server.port=443"
-      - "traefik.http.services.email.loadbalancer.server.scheme=https"
+      - "traefik.http.services.email.loadbalancer.server.port=8080"
+      - "traefik.http.services.email.loadbalancer.server.scheme=http"
       - "traefik.http.services.email.loadbalancer.serverstransport=email-internal@file"
       # Mail ports (25/465/993/995/4190) are TCP and NOT proxied by Traefik;
       # they are published directly above.
