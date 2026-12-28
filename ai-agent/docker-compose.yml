@@ -23,7 +23,16 @@ services:
       - "${BIND_IP:-127.0.0.1}:18789:8642"
       - "${BIND_IP:-127.0.0.1}:18790:9119"
     volumes:
-      - ./data/aiagent:/opt/data
+      # Agent state on object storage. create_host_path: false -> compose refuses to
+      # start when the mount is missing, instead of silently writing to the local disk.
+      # Mount requirements: see ../cloud/README.md.
+      - type: bind
+        source: /mnt/object-storage/data/ai-agent
+        target: /opt/data
+        bind:
+          create_host_path: false
+      # Local fallback without object storage (use instead of the bind above):
+      # - ./data/aiagent:/opt/data
     environment:
       - HERMES_UID=1000
       - HERMES_GID=1000

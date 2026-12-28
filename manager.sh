@@ -142,12 +142,15 @@ setup_directories() {
     if [ -d /mnt/object-storage/data ] 2>/dev/null; then
         log info "Creating object storage directories..."
         timeout 3 mkdir -p /mnt/object-storage/data/gallery/{upload,thumbs,profile,backups,library,encoded-video} 2>/dev/null || true
-        timeout 3 mkdir -p /mnt/object-storage/data/{cloud,docs,automation} 2>/dev/null || true
+        timeout 3 mkdir -p /mnt/object-storage/data/{ai-agent,cloud,docs,automation} 2>/dev/null || true
         for dir in upload thumbs backups library encoded-video; do
             timeout 3 touch "/mnt/object-storage/data/gallery/$dir/.immich" 2>/dev/null || true
         done
         if [ -d "$SCRIPT_DIR/cloud/data/cloud/seafile" ] && [ -z "$(ls -A /mnt/object-storage/data/cloud 2>/dev/null)" ]; then
             log warn "cloud: local data in cloud/data/cloud is not on object storage yet; copy it first (cloud/README.md)"
+        fi
+        if [ -d "$SCRIPT_DIR/ai-agent/data/aiagent" ] && [ -z "$(ls -A /mnt/object-storage/data/ai-agent 2>/dev/null)" ]; then
+            log warn "ai-agent: local state in ai-agent/data/aiagent is not on object storage yet; copy it first (ai-agent/README.md)"
         fi
         log ok "Object storage directories ready"
     else

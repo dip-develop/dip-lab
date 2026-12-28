@@ -193,6 +193,8 @@ Optional `/mnt/object-storage/data` mount. When present:
 - Automation (n8n) mounts at `/mnt/object-storage`
 - Cloud (Seafile) data lives at `/mnt/object-storage/data/cloud` (required
   mount, see cloud/README.md)
+- Hermes (ai-agent) state lives at `/mnt/object-storage/data/ai-agent` (required
+  mount, see ai-agent/README.md)
 - Cloud (Seafile) and automation have optional cross-service read-only
   mounts
 

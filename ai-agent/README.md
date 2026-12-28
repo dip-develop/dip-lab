@@ -65,14 +65,27 @@ Notes:
 
 ## Data layout
 
-```
-data/
-└── aiagent/    # persistent agent state, conversation history
-```
+Production state lives on object storage at `/mnt/object-storage/data/ai-agent/`,
+bind-mounted to `/opt/data` in `docker-compose.yml`: persistent agent state and
+conversation history. If the mount is missing, compose refuses to start
+(`create_host_path: false`), so the state is never silently written to the local
+disk. The mount requirements are the same as for Seafile: see `../cloud/README.md`.
 
-(Backwards-compat: the data directory is still named `data/aiagent/` to
-match the volume path in `docker-compose.yml`; do not rename or the
-container will start with a fresh empty state.)
+Local fallback without object storage: use `./data/aiagent:/opt/data` in
+`docker-compose.yml` (commented out there). The local folder keeps the name
+`data/aiagent/`, so the paths in older notes still match.
+
+### Migrating existing local state
+
+Copy the state before the first start on object storage. Stop the container
+first, because copying a running database can produce an inconsistent copy:
+
+1. `(cd ai-agent && docker compose down)`
+2. `sudo rsync -a ai-agent/data/aiagent/ /mnt/object-storage/data/ai-agent/`
+3. `./manager.sh start ai-agent`
+
+Do not start against an empty `/mnt/object-storage/data/ai-agent/`: Hermes would
+begin with a fresh empty state, and the conversation history would look lost.
 
 ## Connectivity with other DIP-Lab services
 

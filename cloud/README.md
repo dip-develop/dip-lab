@@ -31,11 +31,14 @@ to the local disk by mistake.
 Local fallback without object storage: replace the bind mount with
 `./data/cloud:/shared` (commented out in `docker-compose.yml`).
 
-The rclone FUSE mount must present its files as uid/gid 8000, because the
-container runs as 8000 and `chown` on a FUSE mount does not reliably work.
-Use `uid=8000,gid=8000` in the mount options. Before relying on it, check that
-rename and fsync work on the mount, since Seafile depends on both. A test
-library with an upload and a container restart is a good smoke test.
+The rclone FUSE mount is shared by several containers: Seafile runs as uid 8000,
+Hermes (`ai-agent`) as uid 1000. The mount must therefore not restrict access to
+one uid. Mount with `--allow-other` and set the permissions explicitly
+(`--dir-perms 0777 --file-perms 0666`), then check that both uids can write.
+`chown` does not work reliably on the mount, so do not rely on ownership changes.
+Before relying on it, check that rename and fsync work on the mount, since
+Seafile depends on both. A test library with an upload and a container restart
+is a good smoke test.
 
 ## First-start
 
@@ -62,9 +65,9 @@ run its first-start setup while MySQL still holds the old library metadata.
 
 ## UID / data ownership
 
-The `seafile-mc` image runs as **uid 8000** (NON_ROOT). The data root
-(`cloud/data/cloud/` or `/mnt/object-storage/data/cloud/`) must be owned by
-8000:8000. On object storage the mount options set this (see above).
+The `seafile-mc` image runs as **uid 8000** (NON_ROOT). Locally, the data root
+(`cloud/data/cloud/`) must be owned by 8000:8000. On object storage the mount
+permissions cover access instead (see above).
 
 ```bash
 sudo chown -R 8000:8000 cloud/data/cloud
