@@ -41,9 +41,16 @@ services:
       - S3_SECRET_ACCESS_KEY=${S3_SECRET_ACCESS_KEY:-}
       - S3_PATH_STYLE_REQUEST=${S3_PATH_STYLE_REQUEST:-}
     volumes:
-      - ./data/cloud:/shared
-      # Object Storage — use Seafile's native S3 backend (SEAFILE_USE_S3=1 in .env)
-      # instead of FUSE mounts, which break Unix permissions
+      # Production data on object storage. create_host_path: false -> compose refuses
+      # to start when the mount is missing, instead of silently writing to the local disk.
+      # The mount must present files as uid/gid 8000 (see README.md).
+      - type: bind
+        source: /mnt/object-storage/data/cloud
+        target: /shared
+        bind:
+          create_host_path: false
+      # Local fallback without object storage (use instead of the bind above):
+      # - ./data/cloud:/shared
       # Cross-service access - read other services' data (uncomment to enable)
       - /mnt/object-storage/data/gallery/upload:/mnt/gallery:ro
       - /mnt/object-storage/data/docs:/mnt/docs:ro

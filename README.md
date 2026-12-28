@@ -191,6 +191,8 @@ Optional `/mnt/object-storage/data` mount. When present:
   encoded-video
 - Docs (Paperless) mounts `/mnt/object-storage/data/docs` as data root
 - Automation (n8n) mounts at `/mnt/object-storage`
+- Cloud (Seafile) data lives at `/mnt/object-storage/data/cloud` (required
+  mount, see cloud/README.md)
 - Cloud (Seafile) and automation have optional cross-service read-only
   mounts
 
